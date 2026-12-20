@@ -5,18 +5,27 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[lib]
+path = "src/lib.rs"
+
 [[bin]]
 name = "hdbgui"
 path = "src/main.rs"
 
 [dependencies]
 dap-client = { path = "../dap-client" }
-eframe = "0.38"
-egui_dock = "0.23"
+# `persistence`: the dock layout and recent programs survive a restart (eframe storage).
+# egui itself (already in the tree through eframe), named so the panes can `use egui::...`.
+egui = "0.38"
+eframe = { version = "0.38", features = ["persistence"] }
+# `serde`: DockState<Tab> is what eframe stores.
+egui_dock = { version = "0.23", features = ["serde"] }
 egui_extras = "0.38"
 rfd = "0.18"
+serde.workspace = true
 serde_json.workspace = true
 syntect = { version = "5.3.0", default-features = false, features = ["default-fancy"] }
 
 [dev-dependencies]
-egui_kittest = "0.38"
+# `wgpu` + `snapshot`: render the populated layout to a PNG (tests/ui.rs, opt-in by env var).
+egui_kittest = { version = "0.38", features = ["wgpu", "snapshot"] }

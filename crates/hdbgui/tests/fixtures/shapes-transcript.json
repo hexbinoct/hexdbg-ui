@@ -1,0 +1,1008 @@
+[
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 1,
+   "type": "request",
+   "command": "initialize",
+   "arguments": {
+    "clientID": "hdbgui",
+    "adapterID": "coreclr",
+    "linesStartAt1": true,
+    "columnsStartAt1": true,
+    "pathFormat": "path",
+    "supportsVariableType": true,
+    "supportsMemoryReferences": true,
+    "supportsVariablePaging": true,
+    "supportsInvalidatedEvent": true
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "exceptionBreakpointFilters": [
+     {
+      "conditionDescription": "Full exception type names separated by spaces or commas; a leading ! breaks on every type except those listed.",
+      "default": false,
+      "description": "Break when any exception is thrown, handled or not.",
+      "filter": "all",
+      "label": "All Exceptions",
+      "supportsCondition": true
+     },
+     {
+      "conditionDescription": "Full exception type names separated by spaces or commas; a leading ! breaks on every type except those listed.",
+      "default": true,
+      "description": "Break when an exception thrown in user code is about to be handled outside it.",
+      "filter": "user-unhandled",
+      "label": "User-Unhandled Exceptions",
+      "supportsCondition": true
+     }
+    ],
+    "supportTerminateDebuggee": true,
+    "supportsBreakpointLocationsRequest": true,
+    "supportsCancelRequest": true,
+    "supportsCompletionsRequest": true,
+    "supportsConditionalBreakpoints": true,
+    "supportsConfigurationDoneRequest": true,
+    "supportsDelayedStackTraceLoading": true,
+    "supportsDisassembleRequest": true,
+    "supportsEvaluateForHovers": true,
+    "supportsExceptionFilterOptions": true,
+    "supportsExceptionInfoRequest": true,
+    "supportsFunctionBreakpoints": true,
+    "supportsGotoTargetsRequest": true,
+    "supportsHitConditionalBreakpoints": true,
+    "supportsInstructionBreakpoints": true,
+    "supportsLoadedSourcesRequest": true,
+    "supportsLogPoints": true,
+    "supportsModulesRequest": true,
+    "supportsReadMemoryRequest": true,
+    "supportsRestartFrame": true,
+    "supportsRestartRequest": true,
+    "supportsSetExpression": true,
+    "supportsSetVariable": true,
+    "supportsStepInTargetsRequest": true,
+    "supportsSteppingGranularity": true,
+    "supportsTerminateRequest": true,
+    "supportsValueFormattingOptions": true,
+    "supportsVariablePaging": true,
+    "supportsWriteMemoryRequest": true
+   },
+   "command": "initialize",
+   "request_seq": 1,
+   "seq": 1,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {},
+   "event": "initialized",
+   "seq": 2,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 2,
+   "type": "request",
+   "command": "launch",
+   "arguments": {
+    "program": "/corpus/Shapes/bin/Debug/net10.0/Shapes.dll",
+    "args": [],
+    "stopAtEntry": false,
+    "console": "internalConsole"
+   }
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 3,
+   "type": "request",
+   "command": "setBreakpoints",
+   "arguments": {
+    "source": {
+     "path": "/corpus/Shapes/Program.cs"
+    },
+    "breakpoints": [
+     {
+      "line": 77
+     },
+     {
+      "line": 3
+     }
+    ]
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "command": "launch",
+   "request_seq": 2,
+   "seq": 3,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "breakpoints": [
+     {
+      "id": 1,
+      "line": 77,
+      "source": {
+       "name": "Program.cs",
+       "path": "/corpus/Shapes/Program.cs"
+      },
+      "verified": true
+     },
+     {
+      "id": 2,
+      "line": 14,
+      "source": {
+       "name": "Program.cs",
+       "path": "/corpus/Shapes/Program.cs"
+      },
+      "verified": true
+     }
+    ]
+   },
+   "command": "setBreakpoints",
+   "request_seq": 3,
+   "seq": 4,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 4,
+   "type": "request",
+   "command": "configurationDone",
+   "arguments": {}
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "command": "configurationDone",
+   "request_seq": 4,
+   "seq": 5,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "module": {
+     "addressRange": "0x109bb0000-0x10ac49800",
+     "id": 0,
+     "isOptimized": true,
+     "isUserCode": false,
+     "name": "System.Private.CoreLib.dll",
+     "path": "/dotnet/shared/Microsoft.NETCore.App/10.0.11/System.Private.CoreLib.dll",
+     "symbolStatus": "Symbols not found."
+    },
+    "reason": "new"
+   },
+   "event": "module",
+   "seq": 6,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "reason": "started",
+    "threadId": 181776
+   },
+   "event": "thread",
+   "seq": 7,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "module": {
+     "addressRange": "0x102868000-0x10286a600",
+     "id": 1,
+     "isOptimized": false,
+     "isUserCode": true,
+     "name": "Shapes.dll",
+     "path": "/corpus/Shapes/bin/Debug/net10.0/Shapes.dll",
+     "symbolFilePath": "/corpus/Shapes/bin/Debug/net10.0/Shapes.pdb",
+     "symbolStatus": "Symbols loaded."
+    },
+    "reason": "new"
+   },
+   "event": "module",
+   "seq": 8,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "reason": "new",
+    "source": {
+     "name": "Program.cs",
+     "path": "/corpus/Shapes/Program.cs"
+    }
+   },
+   "event": "loadedSource",
+   "seq": 9,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "reason": "new",
+    "source": {
+     "name": "Shapes.GlobalUsings.g.cs",
+     "path": "/corpus/Shapes/obj/Debug/net10.0/Shapes.GlobalUsings.g.cs"
+    }
+   },
+   "event": "loadedSource",
+   "seq": 10,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "reason": "new",
+    "source": {
+     "name": ".NETCoreApp,Version=v10.0.AssemblyAttributes.cs",
+     "path": "/corpus/Shapes/obj/Debug/net10.0/.NETCoreApp,Version=v10.0.AssemblyAttributes.cs"
+    }
+   },
+   "event": "loadedSource",
+   "seq": 11,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "reason": "new",
+    "source": {
+     "name": "Shapes.AssemblyInfo.cs",
+     "path": "/corpus/Shapes/obj/Debug/net10.0/Shapes.AssemblyInfo.cs"
+    }
+   },
+   "event": "loadedSource",
+   "seq": 12,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "breakpoint": {
+     "id": 1,
+     "line": 77,
+     "source": {
+      "name": "Program.cs",
+      "path": "/corpus/Shapes/Program.cs"
+     },
+     "verified": true
+    },
+    "reason": "changed"
+   },
+   "event": "breakpoint",
+   "seq": 13,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "breakpoint": {
+     "id": 2,
+     "line": 14,
+     "source": {
+      "name": "Program.cs",
+      "path": "/corpus/Shapes/Program.cs"
+     },
+     "verified": true
+    },
+    "reason": "changed"
+   },
+   "event": "breakpoint",
+   "seq": 14,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "module": {
+     "addressRange": "0x102890000-0x10289af50",
+     "id": 2,
+     "isOptimized": true,
+     "isUserCode": false,
+     "name": "System.Runtime.dll",
+     "path": "/dotnet/shared/Microsoft.NETCore.App/10.0.11/System.Runtime.dll",
+     "symbolStatus": "Symbols not found."
+    },
+    "reason": "new"
+   },
+   "event": "module",
+   "seq": 15,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "module": {
+     "addressRange": "0x10adf0000-0x10ae74c00",
+     "id": 3,
+     "isOptimized": true,
+     "isUserCode": false,
+     "name": "System.Console.dll",
+     "path": "/dotnet/shared/Microsoft.NETCore.App/10.0.11/System.Console.dll",
+     "symbolStatus": "Symbols not found."
+    },
+    "reason": "new"
+   },
+   "event": "module",
+   "seq": 16,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "allThreadsStopped": true,
+    "hitBreakpointIds": [
+     1
+    ],
+    "reason": "breakpoint",
+    "threadId": 181776
+   },
+   "event": "stopped",
+   "seq": 17,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 5,
+   "type": "request",
+   "command": "threads",
+   "arguments": {}
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "threads": [
+     {
+      "id": 181776,
+      "name": "Main Thread"
+     }
+    ]
+   },
+   "command": "threads",
+   "request_seq": 5,
+   "seq": 18,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 6,
+   "type": "request",
+   "command": "stackTrace",
+   "arguments": {
+    "threadId": 181776,
+    "startFrame": 0,
+    "levels": 20
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "stackFrames": [
+     {
+      "canRestart": true,
+      "column": 9,
+      "endColumn": 94,
+      "endLine": 77,
+      "id": 1048577,
+      "instructionPointerReference": "0x10ad41e34",
+      "line": 77,
+      "name": "Shapes.Program.Main()",
+      "source": {
+       "name": "Program.cs",
+       "path": "/corpus/Shapes/Program.cs"
+      }
+     }
+    ],
+    "totalFrames": 1
+   },
+   "command": "stackTrace",
+   "request_seq": 6,
+   "seq": 19,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 7,
+   "type": "request",
+   "command": "scopes",
+   "arguments": {
+    "frameId": 1048577
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "scopes": [
+     {
+      "expensive": false,
+      "name": "Locals",
+      "namedVariables": 9,
+      "variablesReference": 1048577
+     }
+    ]
+   },
+   "command": "scopes",
+   "request_seq": 7,
+   "seq": 20,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 8,
+   "type": "request",
+   "command": "variables",
+   "arguments": {
+    "variablesReference": 1048577
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "variables": [
+     {
+      "memoryReference": "0x16d5c19c8",
+      "name": "money",
+      "namedVariables": 2,
+      "type": "Shapes.Money",
+      "value": "12.5 USD",
+      "variablesReference": 1048578
+     },
+     {
+      "name": "person",
+      "presentationHint": {
+       "lazy": true
+      },
+      "type": "Shapes.Person",
+      "value": "<not evaluated: this needs a call to 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' run in the program; expand to run it>",
+      "variablesReference": 1048579
+     },
+     {
+      "memoryReference": "0x13ce115a0",
+      "name": "bag",
+      "type": "Shapes.Bag",
+      "value": "{Shapes.Bag}",
+      "variablesReference": 1048580
+     },
+     {
+      "memoryReference": "0x16d5c19a8",
+      "name": "mutable",
+      "namedVariables": 2,
+      "type": "Shapes.Mutable",
+      "value": "{Shapes.Mutable}",
+      "variablesReference": 1048581
+     },
+     {
+      "memoryReference": "0x13ce11628",
+      "name": "boxed",
+      "namedVariables": 2,
+      "type": "Shapes.Mutable",
+      "value": "{Shapes.Mutable}",
+      "variablesReference": 1048582
+     },
+     {
+      "memoryReference": "0x16d5c1998",
+      "name": "wideNint",
+      "type": "nint",
+      "value": "20015998343868",
+      "variablesReference": 0
+     },
+     {
+      "memoryReference": "0x16d5c1990",
+      "name": "wideNuint",
+      "type": "nuint",
+      "value": "18364758544493064720",
+      "variablesReference": 0
+     },
+     {
+      "memoryReference": "0x16d5c1988",
+      "name": "highBit",
+      "type": "nint",
+      "value": "6442450945",
+      "variablesReference": 0
+     },
+     {
+      "memoryReference": "0x16d5c1980",
+      "name": "wideLong",
+      "type": "long",
+      "value": "20015998343868",
+      "variablesReference": 0
+     }
+    ]
+   },
+   "command": "variables",
+   "request_seq": 8,
+   "seq": 21,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 9,
+   "type": "request",
+   "command": "variables",
+   "arguments": {
+    "variablesReference": 1048579
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "variables": [
+     {
+      "memoryReference": "0x13ce11578",
+      "name": "person",
+      "namedVariables": 5,
+      "type": "Shapes.Person",
+      "value": "{Person { First = Ada, Last = Lovelace, Age = 36, Full = Ada Lovelace }}",
+      "variablesReference": 1048585
+     }
+    ]
+   },
+   "command": "variables",
+   "request_seq": 9,
+   "seq": 22,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 10,
+   "type": "request",
+   "command": "evaluate",
+   "arguments": {
+    "expression": "person.Age",
+    "frameId": 1048577,
+    "context": "watch"
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "indexedVariables": null,
+    "memoryReference": "0x13ce11590",
+    "namedVariables": null,
+    "result": "36",
+    "type": "int",
+    "variablesReference": 0
+   },
+   "command": "evaluate",
+   "request_seq": 10,
+   "seq": 23,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 11,
+   "type": "request",
+   "command": "evaluate",
+   "arguments": {
+    "expression": "nosuch",
+    "frameId": 1048577,
+    "context": "watch"
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "command": "evaluate",
+   "message": "The name 'nosuch' does not exist in the current context",
+   "request_seq": 11,
+   "seq": 24,
+   "success": false,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 12,
+   "type": "request",
+   "command": "evaluate",
+   "arguments": {
+    "expression": "person.Full",
+    "frameId": 1048577,
+    "context": "repl"
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "indexedVariables": null,
+    "namedVariables": null,
+    "result": "\"Ada Lovelace\"",
+    "type": "string",
+    "variablesReference": 0
+   },
+   "command": "evaluate",
+   "request_seq": 12,
+   "seq": 25,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 13,
+   "type": "request",
+   "command": "variables",
+   "arguments": {
+    "variablesReference": 1048578
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "variables": [
+     {
+      "memoryReference": "0x16d5c19d0",
+      "name": "Amount",
+      "type": "decimal",
+      "value": "12.5",
+      "variablesReference": 0
+     },
+     {
+      "memoryReference": "0x10918865c",
+      "name": "Currency",
+      "type": "string",
+      "value": "\"USD\"",
+      "variablesReference": 0
+     }
+    ]
+   },
+   "command": "variables",
+   "request_seq": 13,
+   "seq": 26,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 14,
+   "type": "request",
+   "command": "readMemory",
+   "arguments": {
+    "memoryReference": "0x13ce115a0",
+    "offset": 0,
+    "count": 64
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "address": "0x13ce115a0",
+    "data": "gNzcCgEAAAC4FeE8AQAAAAAAAAAAAAAA8F3RCgEAAAADAAAAAAAAAAEAAAACAAAAAwAAAAAAAAAAAAAAAAAAAA=="
+   },
+   "command": "readMemory",
+   "request_seq": 14,
+   "seq": 27,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 15,
+   "type": "request",
+   "command": "readMemory",
+   "arguments": {
+    "memoryReference": "0x10",
+    "offset": 0,
+    "count": 32
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "address": "0x10",
+    "unreadableBytes": 32
+   },
+   "command": "readMemory",
+   "request_seq": 15,
+   "seq": 28,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 16,
+   "type": "request",
+   "command": "next",
+   "arguments": {
+    "threadId": 181776
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "command": "next",
+   "request_seq": 16,
+   "seq": 29,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "allThreadsContinued": true,
+    "threadId": 181776
+   },
+   "event": "continued",
+   "seq": 30,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "allThreadsStopped": true,
+    "hitBreakpointIds": [
+     2
+    ],
+    "reason": "breakpoint",
+    "threadId": 181776
+   },
+   "event": "stopped",
+   "seq": 31,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 17,
+   "type": "request",
+   "command": "continue",
+   "arguments": {
+    "threadId": 181776
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "allThreadsContinued": true
+   },
+   "command": "continue",
+   "request_seq": 17,
+   "seq": 32,
+   "success": true,
+   "type": "response"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "allThreadsContinued": true,
+    "threadId": 181776
+   },
+   "event": "continued",
+   "seq": 33,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "module": {
+     "addressRange": "0x10aeb0000-0x10af11200",
+     "id": 4,
+     "isOptimized": true,
+     "isUserCode": false,
+     "name": "System.Threading.dll",
+     "path": "/dotnet/shared/Microsoft.NETCore.App/10.0.11/System.Threading.dll",
+     "symbolStatus": "Symbols not found."
+    },
+    "reason": "new"
+   },
+   "event": "module",
+   "seq": 34,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "module": {
+     "addressRange": "0x10af20000-0x10af88c00",
+     "id": 5,
+     "isOptimized": true,
+     "isUserCode": false,
+     "name": "System.Runtime.InteropServices.dll",
+     "path": "/dotnet/shared/Microsoft.NETCore.App/10.0.11/System.Runtime.InteropServices.dll",
+     "symbolStatus": "Symbols not found."
+    },
+    "reason": "new"
+   },
+   "event": "module",
+   "seq": 35,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "module": {
+     "addressRange": "0x102a00000-0x102a03d28",
+     "id": 6,
+     "isOptimized": true,
+     "isUserCode": false,
+     "name": "Microsoft.Win32.Primitives.dll",
+     "path": "/dotnet/shared/Microsoft.NETCore.App/10.0.11/Microsoft.Win32.Primitives.dll",
+     "symbolStatus": "Symbols not found."
+    },
+    "reason": "new"
+   },
+   "event": "module",
+   "seq": 36,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "category": "stdout",
+    "output": "[shapes] Money { Amount = 12.5, Currency = USD } Ada Lovelace 3 1 Shapes.Mutable\n"
+   },
+   "event": "output",
+   "seq": 37,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "reason": "started",
+    "threadId": 181790
+   },
+   "event": "thread",
+   "seq": 38,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {
+    "exitCode": 0
+   },
+   "event": "exited",
+   "seq": 39,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "body": {},
+   "event": "terminated",
+   "seq": 40,
+   "type": "event"
+  }
+ },
+ {
+  "dir": "out",
+  "msg": {
+   "seq": 18,
+   "type": "request",
+   "command": "disconnect",
+   "arguments": {
+    "terminateDebuggee": true
+   }
+  }
+ },
+ {
+  "dir": "in",
+  "msg": {
+   "command": "disconnect",
+   "request_seq": 18,
+   "seq": 41,
+   "success": true,
+   "type": "response"
+  }
+ }
+]
