@@ -157,6 +157,7 @@ fn add_cell(ui: &mut Ui, out: &mut Vec<Command>) {
             .frame(egui::Frame::NONE)
             .desired_width(f32::INFINITY),
     );
+    let resp = resp.accessible_name("Add watch");
     if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !text.trim().is_empty() {
         out.push(Command::AddWatch(text.trim().to_string()));
         text.clear();

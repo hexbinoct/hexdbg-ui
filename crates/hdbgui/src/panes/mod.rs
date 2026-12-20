@@ -18,10 +18,14 @@ use egui::{Color32, Response, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo, pos2};
 pub const ERROR: Color32 = Color32::from_rgb(0xE0, 0x6C, 0x6C);
 /// Breakpoint marks.
 pub const BREAKPOINT: Color32 = Color32::from_rgb(0xE5, 0x39, 0x35);
-/// The current line's background.
-pub const CURRENT_LINE: Color32 = Color32::from_rgba_premultiplied(0x60, 0x58, 0x10, 0x60);
-/// A selected, non-top frame's line.
-pub const FRAME_LINE: Color32 = Color32::from_rgba_premultiplied(0x18, 0x50, 0x30, 0x60);
+/// The current line's background (a faint amber; the syntax colors stay readable).
+pub const CURRENT_LINE: Color32 = Color32::from_rgba_premultiplied(40, 34, 0, 40);
+/// A selected, non-top frame's line (faint green).
+pub const FRAME_LINE: Color32 = Color32::from_rgba_premultiplied(0, 31, 16, 40);
+/// The current line's arrow in the gutter.
+pub const CURRENT_ARROW: Color32 = Color32::from_rgb(0xFF, 0xD7, 0x00);
+/// A selected, non-top frame's arrow.
+pub const FRAME_ARROW: Color32 = Color32::from_rgb(0x4C, 0xC0, 0x7A);
 
 /// A tree node's expand/collapse triangle, painted (no glyph needed) and named for
 /// accessibility as "Expand NAME" / "Collapse NAME".

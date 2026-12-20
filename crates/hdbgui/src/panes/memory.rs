@@ -80,7 +80,8 @@ fn address_bar(ui: &mut Ui, model: &Model, view: Option<&MemoryView>, out: &mut 
                 .hint_text("Address or expression")
                 .desired_width(260.0)
                 .font(TextStyle::Monospace),
-        );
+        )
+    .accessible_name("Memory address");
         let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let go = ui.add_enabled(!text.trim().is_empty(), Button::new("Go")).clicked();
         if (enter || go) && !text.trim().is_empty() {

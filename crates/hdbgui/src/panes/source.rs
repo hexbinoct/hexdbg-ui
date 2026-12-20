@@ -16,7 +16,7 @@ use syntect::highlighting::{Theme, ThemeSet};
 use syntect::parsing::SyntaxSet;
 use syntect::util::LinesWithEndings;
 
-use super::{empty_hint, BREAKPOINT, CURRENT_LINE, ERROR, FRAME_LINE};
+use super::{empty_hint, BREAKPOINT, CURRENT_ARROW, CURRENT_LINE, ERROR, FRAME_ARROW, FRAME_LINE};
 use crate::command::Command;
 use crate::model::{Breakpoint, Model, SourceText};
 
@@ -46,7 +46,10 @@ pub fn ui(ui: &mut Ui, model: &Model, out: &mut Vec<Command>) {
         ui.add(Label::new(RichText::new(path).small().weak()).truncate());
     });
 
-    let lines: Vec<&str> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
+    let mut lines: Vec<&str> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
+    if lines.len() > 1 && lines.last() == Some(&"") {
+        lines.pop(); // the file's final newline ends the last line; it is not a line of its own
+    }
     let dark = ui.visuals().dark_mode;
     let colors = highlighted(ui, path, &text, dark);
     let font = TextStyle::Monospace.resolve(ui.style());
@@ -55,7 +58,8 @@ pub fn ui(ui: &mut Ui, model: &Model, out: &mut Vec<Command>) {
     let number_w = ui.ctx().fonts_mut(|f| f.glyph_width(&font, '0')) * digits as f32 + 8.0;
     let breakpoints: &[Breakpoint] = model.breakpoints.get(path).map(Vec::as_slice).unwrap_or(&[]);
     let current = model.current_location().filter(|(p, _)| *p == path).map(|(_, l)| l as usize);
-    let current_color = if model.selected_frame_is_top() { CURRENT_LINE } else { FRAME_LINE };
+    let (current_color, arrow_color) =
+        if model.selected_frame_is_top() { (CURRENT_LINE, CURRENT_ARROW) } else { (FRAME_LINE, FRAME_ARROW) };
 
     // Scroll the current line into view when it changes and is outside what was visible.
     let visible_id = Id::unique(("source-visible", path));
@@ -83,7 +87,8 @@ pub fn ui(ui: &mut Ui, model: &Model, out: &mut Vec<Command>) {
             let bg = ui.painter().add(Shape::Noop);
             let row = ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
-                gutter(ui, path, n as u32, breakpoints, row_h, out);
+                let arrow = (current == Some(n)).then_some(arrow_color);
+                gutter(ui, path, n as u32, breakpoints, arrow, row_h, out);
                 let (num_rect, _) = ui.allocate_exact_size(vec2(number_w, row_h), Sense::hover());
                 ui.painter().text(
                     num_rect.right_center() - vec2(4.0, 0.0),
@@ -104,8 +109,17 @@ pub fn ui(ui: &mut Ui, model: &Model, out: &mut Vec<Command>) {
     });
 }
 
-/// One gutter cell: the click target that toggles a breakpoint on this line, and its mark.
-fn gutter(ui: &mut Ui, path: &str, line: u32, breakpoints: &[Breakpoint], row_h: f32, out: &mut Vec<Command>) {
+/// One gutter cell: the click target that toggles a breakpoint on this line, its mark, and
+/// (on the selected frame's line) the current-line arrow.
+fn gutter(
+    ui: &mut Ui,
+    path: &str,
+    line: u32,
+    breakpoints: &[Breakpoint],
+    arrow: Option<Color32>,
+    row_h: f32,
+    out: &mut Vec<Command>,
+) {
     let (rect, resp) = ui.allocate_exact_size(vec2(GUTTER, row_h), Sense::click());
     let here = breakpoints.iter().find(|b| b.shown_line() == line);
     // A breakpoint the adapter moved also leaves a faint mark where it was asked for.
@@ -115,7 +129,8 @@ fn gutter(ui: &mut Ui, path: &str, line: u32, breakpoints: &[Breakpoint], row_h:
         Some(_) => ": unverified breakpoint",
         None => "",
     };
-    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("Line {line} gutter{state}")));
+    let current = if arrow.is_some() { ", current line" } else { "" };
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("Line {line} gutter{state}{current}")));
     let c = rect.center();
     let r = (row_h * 0.33).min(6.0);
     match here {
@@ -132,6 +147,21 @@ fn gutter(ui: &mut Ui, path: &str, line: u32, breakpoints: &[Breakpoint], row_h:
             ui.painter().circle_filled(c, r, BREAKPOINT.gamma_multiply(0.35));
         }
         None => {}
+    }
+    if let Some(color) = arrow {
+        let (h, w) = (r * 0.7, r * 0.9);
+        let points = [
+            egui::pos2(c.x - w, c.y - h * 0.5),
+            egui::pos2(c.x, c.y - h * 0.5),
+            egui::pos2(c.x, c.y - h),
+            egui::pos2(c.x + w, c.y),
+            egui::pos2(c.x, c.y + h),
+            egui::pos2(c.x, c.y + h * 0.5),
+            egui::pos2(c.x - w, c.y + h * 0.5),
+        ];
+        // Not convex: draw as two convex pieces (shaft and head).
+        ui.painter().add(Shape::convex_polygon(vec![points[0], points[1], points[5], points[6]], color, Stroke::NONE));
+        ui.painter().add(Shape::convex_polygon(vec![points[2], points[3], points[4]], color, Stroke::NONE));
     }
     let resp = match here.and_then(|b| b.message.as_deref()) {
         Some(m) => resp.on_hover_text(m),

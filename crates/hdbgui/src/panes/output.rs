@@ -40,7 +40,8 @@ pub fn ui(ui: &mut Ui, model: &Model, out: &mut Vec<Command>) {
             .hint_text(hint)
             .font(TextStyle::Monospace)
             .desired_width(f32::INFINITY),
-    );
+    )
+    .accessible_name("Console input");
     if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !text.trim().is_empty() {
         out.push(Command::EvaluateRepl(text.trim().to_string()));
         text.clear();
