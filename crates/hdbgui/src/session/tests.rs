@@ -1,6 +1,7 @@
 //! `Core` fed recorded DAP traffic, no adapter.
 //!
-//! `tests/fixtures/shapes-transcript.json` is a real hexdbg session (hexdbg ca294ea, macOS
+//! `tests/fixtures/shapes-transcript.json` is a real hexdbg session (hexdbg main, release build of
+//! 2026-12-20 07:54, at or before 2bb1739; macOS
 //! arm64, .NET 10.0.11) on hexdbg's `difftest/corpus/Shapes`, recorded by a small DAP script:
 //! a breakpoint on line 77 and one on line 3 (hexdbg binds it to 14), the stop, threads,
 //! stack, scopes, locals, two expands, two watches (one refused), a repl evaluation, two
