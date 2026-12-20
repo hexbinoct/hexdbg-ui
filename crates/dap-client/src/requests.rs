@@ -96,3 +96,114 @@ pub fn thread(thread_id: i64) -> Value {
 pub fn disconnect(terminate: bool) -> Value {
     json!({ "terminateDebuggee": terminate })
 }
+
+/// `configurationDone` takes no arguments.
+pub fn configuration_done() -> Value {
+    json!({})
+}
+
+// ---- reading response bodies ----
+
+/// A memory reference or instruction address as a number. hexdbg writes them `0x...`, and
+/// not always at one width (a frame's `instructionPointerReference` is `0x10b0c1e88` where
+/// `disassemble` gives the same instruction as `0x000000010b0c1e88`), so compare these, not
+/// the strings.
+pub fn parse_address(s: &str) -> Option<u64> {
+    let hex = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X"))?;
+    u64::from_str_radix(hex, 16).ok()
+}
+
+/// A `readMemory` body: the bytes read from `address`, then `unreadable` bytes past them
+/// that could not be read (DAP's `unreadableBytes`). A hex view shows those as `??`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Memory {
+    pub address: u64,
+    pub data: Vec<u8>,
+    pub unreadable: u64,
+}
+
+/// `None` when the body has no parseable `address` or its `data` is not base64.
+pub fn memory(body: &Value) -> Option<Memory> {
+    let address = parse_address(body["address"].as_str()?)?;
+    let data = match body["data"].as_str() {
+        Some(d) => base64_decode(d)?,
+        None => Vec::new(),
+    };
+    Some(Memory { address, data, unreadable: body["unreadableBytes"].as_u64().unwrap_or(0) })
+}
+
+/// Standard base64 (RFC 4648, `+/`, `=` padding optional), as DAP's `readMemory` sends.
+pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for c in s.trim_end_matches('=').bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// Standard base64 with padding, for `writeMemory`.
+pub fn base64_encode(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk.iter().enumerate().fold(0u32, |n, (i, &b)| n | (u32::from(b) << (16 - 8 * i)));
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(ALPHABET[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base64_round_trips() {
+        for n in 0..40usize {
+            let bytes: Vec<u8> = (0..n).map(|i| (i * 37 + 11) as u8).collect();
+            assert_eq!(base64_decode(&base64_encode(&bytes)).unwrap(), bytes, "length {n}");
+        }
+        assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
+        assert_eq!(base64_encode(b"fo"), "Zm8=");
+        assert_eq!(base64_decode("Zm8").unwrap(), b"fo");
+        assert_eq!(base64_decode("AwAAAA==").unwrap(), [3, 0, 0, 0]);
+        assert!(base64_decode("not base64!").is_none());
+    }
+
+    #[test]
+    fn addresses_compare_as_numbers() {
+        assert_eq!(parse_address("0x10b0c1e88"), parse_address("0x000000010b0c1e88"));
+        assert_eq!(parse_address("0x0"), Some(0));
+        assert_eq!(parse_address("1234"), None);
+        assert_eq!(parse_address("0xzz"), None);
+    }
+
+    #[test]
+    fn memory_bodies() {
+        let m = memory(&json!({ "address": "0x16d04d4f4", "data": "AwAAAA==" })).unwrap();
+        assert_eq!(m, Memory { address: 0x16d04d4f4, data: vec![3, 0, 0, 0], unreadable: 0 });
+        let none = memory(&json!({ "address": "0x0", "unreadableBytes": 16 })).unwrap();
+        assert_eq!((none.data.len(), none.unreadable), (0, 16));
+        assert!(memory(&json!({ "data": "AA==" })).is_none());
+    }
+}
