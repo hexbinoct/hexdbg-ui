@@ -1,0 +1,38 @@
+# Working in this repo
+
+**Read `NEXT.md` first** (resume point), then `ROADMAP.md`. `docs/architecture.html` is the
+picture of how this repo, hexdbg and the editors fit together.
+
+## The boundary with hexdbg is the point
+
+- The GUI talks to hexdbg **only over DAP**, to a subprocess. Do not add the `engine`,
+  `icordebug` or `hexdbg` crates as dependencies. `ppdb` is the single exception (pre-launch
+  PDB browsing).
+- **Do not work around hexdbg here.** If a window needs data DAP or the engine does not give,
+  the change is made in the hexdbg repo (engine capability + DAP surface + hexdbg's own tests,
+  then its difftest and vscode-smoke rules), and `hexdbg.pin` moves. Or an issue is left in
+  hexdbg and the window says what it lacks. Never parse hexdbg's stderr, never guess.
+- hexdbg-ui adds nothing UI-shaped to hexdbg. "hexdbg gains capabilities, never UI."
+
+## Build and test
+
+```
+cargo build --release
+cargo test                  # unit + egui_kittest UI tests (headless)
+cargo test -- --ignored     # live: drives the real hexdbg against corpus/ (needs it built)
+```
+
+Live tests need the hexdbg release binary (`cd ../hexdbg/hexdbg && cargo build --release`)
+and the corpus built (`dotnet build corpus/Sample`). On the Mac, use `~/.dotnet`
+(`export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH`): the PATH dotnet is 8.0-only.
+`global.json` keeps the corpus on a .NET 10 SDK; do not delete it.
+
+## UI rules
+
+- **The frame never blocks.** Every DAP request is sent with `Client::request` and polled with
+  `Pending::try_take`; the reader thread's waker calls `request_repaint`.
+- **Panes read the model and emit commands.** Panes do not hold a `Client`. `session.rs` turns
+  commands into requests and responses/events into the model. This is what makes panes
+  testable with `egui_kittest` and a fake model.
+- **Show what the adapter said.** A refused evaluation, an unreadable memory row (`??`), an
+  instruction the adapter could not decode, is shown as such, never filled in.

@@ -1,0 +1,22 @@
+[package]
+name = "hdbgui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "hdbgui"
+path = "src/main.rs"
+
+[dependencies]
+dap-client = { path = "../dap-client" }
+eframe = "0.38"
+egui_dock = "0.23"
+egui_extras = "0.38"
+rfd = "0.18"
+serde_json.workspace = true
+syntect = { version = "5.3.0", default-features = false, features = ["default-fancy"] }
+
+[dev-dependencies]
+egui_kittest = "0.38"
