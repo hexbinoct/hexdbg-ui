@@ -16,6 +16,13 @@
 //! `setExceptionBreakpoints` → `configurationDone`; and on every `stopped`:
 //! `threads` → `stackTrace` → `scopes` → `variables` of each cheap scope, with the watches
 //! re-evaluated in the selected frame.
+//!
+//! The launch asks for hexdbg's `showRegisters`, so a frame's scopes are `Locals` and then
+//! `Registers` (or `Registers (partial)` on a caller). Scopes are handled one by one, by what
+//! each is ([`Scope::is_registers`]), never by position. The registers are fetched **at every
+//! stop**, whether or not their pane is showing: hexdbg marks the scope cheap (one
+//! `variables`, ~37 rows), and marking what changed since the thread's previous stop needs
+//! that stop's values, which a pane opened later could no longer get.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -132,6 +139,7 @@ impl Core {
                 }
                 *self = Core { memory_generation: self.memory_generation, ..Core::default() };
                 model.last_error = None;
+                model.register_history.clear();
                 model.state = SessionState::Launching;
                 model.threads.clear();
                 model.selected_thread = None;
@@ -461,6 +469,7 @@ impl Core {
             }
             "stopped" => {
                 self.epoch += 1;
+                model.stop_count += 1;
                 let thread_id = body["threadId"].as_i64();
                 let description = body["description"].as_str().or(body["text"].as_str()).map(str::to_string);
                 model.state = SessionState::Stopped {
@@ -570,7 +579,12 @@ impl Core {
                     let cwd = Path::new(&program).parent().map(|p| p.to_string_lossy().into_owned());
                     fx.push(send(
                         "launch",
-                        requests::launch(&program, &model.args, cwd.as_deref().filter(|c| !c.is_empty()), model.stop_at_entry),
+                        requests::show_registers(requests::launch(
+                            &program,
+                            &model.args,
+                            cwd.as_deref().filter(|c| !c.is_empty()),
+                            model.stop_at_entry,
+                        )),
                         Purpose::Launch,
                     ));
                     self.launch_sent = true;
@@ -688,8 +702,10 @@ impl Core {
                                 variables_reference: s["variablesReference"].as_i64().unwrap_or(0),
                                 expensive: s["expensive"].as_bool().unwrap_or(false),
                                 presentation_hint: s["presentationHint"].as_str().map(str::to_string),
+                                partial: s["hexdbgPartial"].as_bool().unwrap_or(false),
                             })
                             .collect();
+                        // Every cheap scope, Registers included (see the module docs).
                         let fetch: Vec<(i64, String)> = model
                             .scopes
                             .iter()
@@ -730,6 +746,7 @@ impl Core {
                             }
                         }
                         model.variables.insert(reference, Children::Loaded(vars));
+                        model.note_registers();
                     }
                     Err(m) => {
                         model.variables.insert(reference, Children::Failed(m));

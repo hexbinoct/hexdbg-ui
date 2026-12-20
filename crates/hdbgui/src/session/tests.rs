@@ -201,6 +201,8 @@ fn the_launch_follows_the_dap_sequence() {
     let launch = &r.sent[1].arguments;
     assert_eq!(launch["program"], "/corpus/Shapes/bin/Debug/net10.0/Shapes.dll");
     assert_eq!(launch["cwd"], "/corpus/Shapes/bin/Debug/net10.0");
+    // hexdbg's opt-in Registers scope (the Registers pane).
+    assert_eq!(launch["showRegisters"], true);
     // Only the filters initialize marked `default: true`.
     let filters = &r.sent[3].arguments["filters"];
     assert!(filters.as_array().unwrap().iter().all(|f| f != "all"), "{filters}");
@@ -485,4 +487,136 @@ fn the_adapter_dying_is_shown_with_its_stderr() {
     assert_eq!(model.last_error.as_deref(), Some("the adapter exited (exit code 134)"));
     let adapter: Vec<&str> = model.output.iter().filter(|l| l.category == "adapter").map(|l| l.text.as_str()).collect();
     assert!(adapter.ends_with(&["adapter exited (exit code 134)", "mscordbi: fatal", "abort"]), "{adapter:?}");
+}
+
+// ---- registers ----------------------------------------------------------------------
+
+/// Answer one request the core sent, returning what it sent next.
+fn answer(core: &mut Core, model: &mut Model, o: Outgoing, body: Value) -> Vec<Outgoing> {
+    outgoing(core.on_response(model, o.purpose, ok(o.command, body)))
+}
+
+fn find(sent: &mut Vec<Outgoing>, command: &str, reference: Option<i64>) -> Outgoing {
+    let i = sent
+        .iter()
+        .position(|o| o.command == command && reference.is_none_or(|r| o.arguments["variablesReference"] == r))
+        .unwrap_or_else(|| panic!("no {command} {reference:?} in {sent:?}"));
+    sent.remove(i)
+}
+
+fn regs(rows: &[(&str, &str, i64)]) -> Value {
+    let vars: Vec<Value> = rows
+        .iter()
+        .map(|(n, v, r)| json!({ "name": n, "value": v, "type": "64-bit", "variablesReference": r }))
+        .collect();
+    json!({ "variables": vars })
+}
+
+/// A stop on `thread` in a two-frame stack (`base` and `base + 1`), up to the scopes'
+/// `variables` requests (returned unanswered). The top frame's scopes are Locals at `base *
+/// 10` and Registers at `base * 10 + 1`.
+fn stop_at(core: &mut Core, model: &mut Model, thread: i64, base: i64) -> Vec<Outgoing> {
+    let mut o = outgoing(core.on_event(model, &event("stopped", json!({ "reason": "step", "threadId": thread }))));
+    let threads = find(&mut o, "threads", None);
+    let mut o = answer(core, model, threads, json!({ "threads": [{ "id": thread, "name": "main" }] }));
+    let st = find(&mut o, "stackTrace", None);
+    let frames = json!({ "stackFrames": [
+        { "id": base, "name": "Leaf", "line": 1, "column": 1 },
+        { "id": base + 1, "name": "Caller", "line": 2, "column": 1 },
+    ] });
+    let mut o = answer(core, model, st, frames);
+    let scopes = find(&mut o, "scopes", None);
+    let body = json!({ "scopes": [
+        { "name": "Locals", "variablesReference": base * 10, "expensive": false },
+        { "name": "Registers", "variablesReference": base * 10 + 1, "expensive": false, "presentationHint": "registers" },
+    ] });
+    answer(core, model, scopes, body)
+}
+
+fn changed(model: &Model) -> Vec<String> {
+    let mut c: Vec<String> = model.changed_registers().into_iter().collect();
+    c.sort();
+    c
+}
+
+#[test]
+fn registers_come_with_every_stop_and_what_changed_is_marked() {
+    let (mut core, mut model) = launched();
+    let mut o = stop_at(&mut core, &mut model, 1, 10);
+    // Locals and Registers are both fetched at the stop, each by its own reference.
+    let locals = find(&mut o, "variables", Some(100));
+    let registers = find(&mut o, "variables", Some(101));
+    answer(&mut core, &mut model, locals, json!({ "variables": [{ "name": "i", "value": "0", "variablesReference": 0 }] }));
+    let rows = [("pc", "0x0000000100000010", 0), ("sp", "0x000000016d000000", 0), ("x0", "0x0000000000000001", 0), ("cpsr", "0x20000000", 900)];
+    answer(&mut core, &mut model, registers, regs(&rows));
+    assert_eq!(model.registers_scope().map(|s| (s.name.as_str(), s.partial)), Some(("Registers", false)));
+    assert!(changed(&model).is_empty(), "a first stop has nothing to compare with");
+    // The Locals values are not registers.
+    assert!(!model.register_values().unwrap().contains_key("scope:Locals/i"));
+
+    // Open the flags.
+    let fx = core.on_command(&mut model, Command::ExpandVariable { reference: 900, path: "scope:Registers/cpsr".into() });
+    let flags = outgoing(fx).remove(0);
+    answer(&mut core, &mut model, flags, regs(&[("Z", "0", 0), ("C", "1", 0)]));
+    assert!(changed(&model).is_empty());
+
+    // A step: pc, x0, cpsr and its Z bit move; sp does not.
+    core.on_event(&mut model, &event("continued", json!({ "threadId": 1 })));
+    let mut o = stop_at(&mut core, &mut model, 1, 20);
+    let registers = find(&mut o, "variables", Some(201));
+    let rows = [("pc", "0x0000000100000014", 0), ("sp", "0x000000016d000000", 0), ("x0", "0x0000000000000002", 0), ("cpsr", "0x60000000", 901)];
+    let mut o = answer(&mut core, &mut model, registers, regs(&rows));
+    // Before the flags arrive, only what is read is compared.
+    assert_eq!(changed(&model), ["scope:Registers/cpsr", "scope:Registers/pc", "scope:Registers/x0"]);
+    // The open flags row is refetched, as an open local would be.
+    let flags = find(&mut o, "variables", Some(901));
+    answer(&mut core, &mut model, flags, regs(&[("Z", "1", 0), ("C", "1", 0)]));
+    assert_eq!(changed(&model), ["scope:Registers/cpsr", "scope:Registers/cpsr/Z", "scope:Registers/pc", "scope:Registers/x0"]);
+
+    // The caller's set is partial, and is not compared with the leaf's.
+    let fx = core.on_command(&mut model, Command::SelectFrame(21));
+    let scopes = outgoing(fx).into_iter().find(|o| o.command == "scopes").unwrap();
+    let body = json!({ "scopes": [
+        { "name": "Locals", "variablesReference": 210, "expensive": false },
+        { "name": "Registers (partial)", "variablesReference": 211, "expensive": false, "presentationHint": "registers", "hexdbgPartial": true },
+    ] });
+    let mut o = answer(&mut core, &mut model, scopes, body);
+    let partial = find(&mut o, "variables", Some(211));
+    answer(&mut core, &mut model, partial, regs(&[("pc", "0x0000000100000100", 0), ("sp", "0x000000016d000040", 0)]));
+    let scope = model.registers_scope().unwrap();
+    assert_eq!((scope.name.as_str(), scope.partial), ("Registers (partial)", true));
+    assert!(changed(&model).is_empty());
+    // The thread's history is still the leaf's.
+    assert_eq!(model.register_history[&1].current["scope:Registers/pc"], "0x0000000100000014");
+}
+
+#[test]
+fn a_stop_compares_with_the_one_before_not_an_older_one() {
+    let (mut core, mut model) = launched();
+    for (base, pc) in [(10, "0x10"), (20, "0x14"), (30, "0x14")] {
+        let mut o = stop_at(&mut core, &mut model, 1, base);
+        let registers = find(&mut o, "variables", Some(base * 10 + 1));
+        answer(&mut core, &mut model, registers, regs(&[("pc", pc, 0)]));
+        core.on_event(&mut model, &event("continued", json!({ "threadId": 1 })));
+    }
+    // A fourth stop at 0x14: the same as the third (the first's 0x10 is forgotten).
+    let mut o = stop_at(&mut core, &mut model, 1, 40);
+    let registers = find(&mut o, "variables", Some(401));
+    answer(&mut core, &mut model, registers, regs(&[("pc", "0x14", 0)]));
+    assert!(changed(&model).is_empty());
+}
+
+#[test]
+fn an_adapter_without_registers_leaves_the_scope_absent() {
+    let (mut core, mut model) = launched();
+    let mut o = outgoing(core.on_event(&mut model, &event("stopped", json!({ "reason": "step", "threadId": 1 }))));
+    let threads = find(&mut o, "threads", None);
+    let mut o = answer(&mut core, &mut model, threads, json!({ "threads": [{ "id": 1, "name": "main" }] }));
+    let st = find(&mut o, "stackTrace", None);
+    let mut o = answer(&mut core, &mut model, st, json!({ "stackFrames": [{ "id": 5, "name": "M", "line": 1, "column": 1 }] }));
+    let scopes = find(&mut o, "scopes", None);
+    answer(&mut core, &mut model, scopes, json!({ "scopes": [{ "name": "Locals", "variablesReference": 50 }] }));
+    assert!(model.registers_scope().is_none());
+    assert!(model.register_values().is_none());
+    assert!(changed(&model).is_empty());
 }

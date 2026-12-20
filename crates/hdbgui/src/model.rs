@@ -81,6 +81,36 @@ pub struct Scope {
     pub expensive: bool,
     /// `presentationHint` (`locals`, `arguments`, `registers`, ...).
     pub presentation_hint: Option<String>,
+    /// hexdbg's `hexdbgPartial`: a caller frame's `Registers (partial)`, which lists only the
+    /// registers an unwind restores (the rest are not this frame's to show).
+    pub partial: bool,
+}
+
+impl Scope {
+    /// A frame's machine registers (hexdbg's `showRegisters`): DAP's `registers` hint, or,
+    /// from an adapter that sends no hint, the name.
+    pub fn is_registers(&self) -> bool {
+        match self.presentation_hint.as_deref() {
+            Some(hint) => hint == "registers",
+            None => self.name == "Registers" || self.name.starts_with("Registers ("),
+        }
+    }
+}
+
+/// Register values by tree path (`scope:Registers/pc`, `scope:Registers/cpsr/Z`), as the
+/// adapter wrote them.
+pub type RegisterValues = BTreeMap<String, String>;
+
+/// One thread's register values, for marking what changed between its stops.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ThreadRegisters {
+    /// The [`Model::stop_count`] `current` was read at.
+    pub stop: u64,
+    /// The leaf frame's registers at that stop (only what was read: an unexpanded group is
+    /// not in it).
+    pub current: RegisterValues,
+    /// The same at the thread's stop before that one.
+    pub previous: Option<RegisterValues>,
 }
 
 /// One row of a variables tree, or a watch's value.
@@ -225,6 +255,12 @@ pub struct Model {
     pub shown_source: Option<String>,
 
     pub memory: Option<MemoryView>,
+
+    /// Bumped on every `stopped` event (not on an `invalidated` refetch, which is the same
+    /// stop).
+    pub stop_count: u64,
+    /// Per thread, the leaf frame's register values at its last two stops.
+    pub register_history: HashMap<i64, ThreadRegisters>,
 }
 
 impl Default for Model {
@@ -251,6 +287,8 @@ impl Default for Model {
             sources: HashMap::new(),
             shown_source: None,
             memory: None,
+            stop_count: 0,
+            register_history: HashMap::new(),
         }
     }
 }
@@ -268,6 +306,67 @@ impl Model {
     pub fn current_location(&self) -> Option<(&str, u32)> {
         let frame = self.selected_frame()?;
         Some((frame.source_path.as_deref()?, frame.line))
+    }
+
+    /// The selected frame's `Registers` scope, when the adapter sent one.
+    pub fn registers_scope(&self) -> Option<&Scope> {
+        self.scopes.iter().find(|s| s.is_registers())
+    }
+
+    /// The register values of the selected frame read so far at this stop, by tree path: only
+    /// a complete (leaf) set, since a caller's partial set is not comparable with a leaf's.
+    pub fn register_values(&self) -> Option<RegisterValues> {
+        let scope = self.registers_scope().filter(|s| !s.partial && s.variables_reference > 0)?;
+        let mut out = RegisterValues::new();
+        self.collect_values(scope.variables_reference, &scope_path(&scope.name), &mut out);
+        (!out.is_empty()).then_some(out)
+    }
+
+    fn collect_values(&self, reference: i64, path: &str, out: &mut RegisterValues) {
+        if let Some(Children::Loaded(vars)) = self.variables.get(&reference) {
+            for v in vars {
+                let p = child_path(path, &v.name);
+                if v.variables_reference > 0 {
+                    self.collect_values(v.variables_reference, &p, out);
+                }
+                out.insert(p, v.value.clone());
+            }
+        }
+    }
+
+    /// Record the selected thread's register values read at this stop. The first values of
+    /// a new stop push the thread's last ones back to `previous`.
+    pub fn note_registers(&mut self) {
+        let (Some(thread), Some(values)) = (self.selected_thread, self.register_values()) else { return };
+        let stop = self.stop_count;
+        let h = self.register_history.entry(thread).or_default();
+        if h.stop != stop {
+            if !h.current.is_empty() {
+                h.previous = Some(std::mem::take(&mut h.current));
+            }
+            h.stop = stop;
+        }
+        h.current.extend(values);
+    }
+
+    /// Tree paths of the shown registers whose value differs from the selected thread's
+    /// previous stop. A register not read at that stop (a group that was closed) is not
+    /// marked: there is nothing to compare it with.
+    pub fn changed_registers(&self) -> HashSet<String> {
+        let Some(previous) = self
+            .selected_thread
+            .and_then(|t| self.register_history.get(&t))
+            .filter(|h| h.stop == self.stop_count)
+            .and_then(|h| h.previous.as_ref())
+        else {
+            return HashSet::new();
+        };
+        self.register_values()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(p, v)| previous.get(p).is_some_and(|old| old != v))
+            .map(|(p, _)| p)
+            .collect()
     }
 
     /// Whether the selected frame is the top of the stack (the line that runs next).
@@ -393,6 +492,53 @@ mod tests {
         assert_eq!(parse_address("0x10"), Some(16));
         assert_eq!(parse_address(" 4096 "), Some(4096));
         assert_eq!(parse_address("person"), None);
+    }
+
+    /// The selected thread's leaf Registers scope at reference 1, holding `pc`.
+    fn at_stop(m: &mut Model, thread: i64, pc: &str) {
+        m.selected_thread = Some(thread);
+        m.scopes = vec![Scope {
+            name: "Registers".into(),
+            variables_reference: 1,
+            expensive: false,
+            presentation_hint: Some("registers".into()),
+            partial: false,
+        }];
+        let v = Variable { name: "pc".into(), value: pc.into(), ..Variable::default() };
+        m.variables.insert(1, Children::Loaded(vec![v]));
+        m.note_registers();
+    }
+
+    #[test]
+    fn each_thread_is_compared_with_its_own_previous_stop() {
+        let mut m = Model { stop_count: 1, ..Model::default() };
+        at_stop(&mut m, 1, "0x10");
+        at_stop(&mut m, 2, "0x80");
+        m.stop_count = 2;
+        at_stop(&mut m, 1, "0x14");
+        assert_eq!(m.changed_registers(), HashSet::from(["scope:Registers/pc".to_string()]));
+        // Thread 2 looked at in the same stop: compared with its own last values, not 1's.
+        at_stop(&mut m, 2, "0x80");
+        assert!(m.changed_registers().is_empty());
+        // Back to thread 1 in the same stop: still marked (a re-read is not a new stop).
+        at_stop(&mut m, 1, "0x14");
+        assert_eq!(m.changed_registers().len(), 1);
+    }
+
+    #[test]
+    fn a_scope_is_registers_by_its_hint_or_else_its_name() {
+        let s = |name: &str, hint: Option<&str>| Scope {
+            name: name.into(),
+            variables_reference: 1,
+            expensive: false,
+            presentation_hint: hint.map(str::to_string),
+            partial: false,
+        };
+        assert!(s("Registers", Some("registers")).is_registers());
+        assert!(s("CPU", Some("registers")).is_registers());
+        assert!(s("Registers (partial)", None).is_registers());
+        assert!(!s("Locals", None).is_registers());
+        assert!(!s("Registers", Some("locals")).is_registers());
     }
 
     #[test]
