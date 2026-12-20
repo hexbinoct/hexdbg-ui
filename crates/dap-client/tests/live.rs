@@ -262,12 +262,10 @@ fn debuggees() -> Vec<String> {
     String::from_utf8_lossy(&out.stdout).split_whitespace().map(str::to_string).collect()
 }
 
-/// KNOWN HEXDBG GAP (2026-12-20, at the pinned commit): this fails. A stopped debuggee
-/// outlives its adapter however the adapter ends -- SIGKILL (this test), SIGTERM, or its
-/// stdin closing (it exits 0 at once and leaves the program). A UI that crashes, or is
-/// closed without a `disconnect`, strands the program. The fix belongs in hexdbg; this test
-/// is the evidence and stays red until then. `cargo test -- --ignored --skip known_gap`
-/// runs the rest.
+/// A UI that crashes, or is closed without a `disconnect`, must not strand a stopped
+/// program. Until hexdbg `ace19c9` it did: the debuggee outlived its adapter on SIGKILL (this
+/// test), SIGTERM, and stdin closing. hexdbg now ends a launched program on all three (a
+/// watchdog answers SIGKILL); this test is the client-side check that it stays so.
 #[cfg(unix)]
 #[test]
 #[ignore = "live: needs the hexdbg release binary (fixed in hexdbg ace19c9: a watchdog ends the program)"]
