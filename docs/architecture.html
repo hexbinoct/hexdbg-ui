@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>hexdbg + hexdbg-ui — architecture</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; background: #f6f5f1; font-family: -apple-system, "Segoe UI", system-ui, sans-serif; color: #1f2328; }
+  main { max-width: 1440px; margin: 0 auto; padding: 16px; }
+  svg { width: 100%; height: auto; display: block; background: #fbfaf7; border: 1px solid #e3e0d8; border-radius: 10px; }
+  .t   { font-size: 15px; font-weight: 650; }
+  .s   { font-size: 12.5px; fill: #3d444d; }
+  .xs  { font-size: 11px; fill: #57606a; }
+  .m   { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .h1  { font-size: 22px; font-weight: 700; }
+  .sub { font-size: 13px; fill: #57606a; }
+  .lbl { font-size: 11.5px; fill: #57606a; font-weight: 600; }
+  .bt  { font-size: 10.5px; font-weight: 700; fill: #fff; letter-spacing: .02em; }
+  .core   { fill: #eef3fb; stroke: #2f5d9e; stroke-width: 1.5; }
+  .chip   { fill: #ffffff; stroke: #9db3d6; stroke-width: 1; }
+  .ui     { fill: #fff3ea; stroke: #c2571a; stroke-width: 2; stroke-dasharray: 7 4; }
+  .uichip { fill: #ffffff; stroke: #e2a47c; stroke-width: 1; }
+  .newchip{ fill: #fff3ea; stroke: #c2571a; stroke-width: 1.5; stroke-dasharray: 5 3; }
+  .ext    { fill: #f3f4f6; stroke: #8b949e; stroke-width: 1.2; }
+  .rule   { fill: #fffbe6; stroke: #b08800; stroke-width: 1.2; }
+  .badge-ui { fill: #1a7f37; }
+  .badge-no { fill: #6e7781; }
+  .a   { stroke: #57606a; stroke-width: 1.6; fill: none; marker-end: url(#ah); }
+  .ao  { stroke: #c2571a; stroke-width: 2.2; fill: none; marker-end: url(#aho); }
+  .ad  { stroke: #57606a; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; marker-end: url(#ah); }
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="0 0 1400 1110" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Architecture of hexdbg and hexdbg-ui">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker>
+    <marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2571a"/></marker>
+  </defs>
+
+  <!-- Title -->
+  <text x="40" y="42" class="h1">hexdbg + hexdbg-ui — how the projects fit together</text>
+  <text x="40" y="66" class="sub">Every client talks to the same hexdbg binary. Green badge: the client has a UI. Grey: no UI. Orange dashed: new or in progress.</text>
+
+  <!-- ============ ROW 1: CLIENTS ============ -->
+  <text x="40" y="94" class="lbl">CLIENTS</text>
+
+  <!-- C1 VS Code -->
+  <rect x="40" y="102" width="240" height="188" rx="10" class="core"/>
+  <rect x="52" y="114" width="96" height="20" rx="10" class="badge-ui"/><text x="100" y="128" class="bt" text-anchor="middle">UI · EDITOR'S</text>
+  <text x="52" y="156" class="t">VS Code · Cursor · Windsurf</text>
+  <text x="52" y="180" class="s">hexdbg's VS Code extension</text>
+  <text x="52" y="198" class="xs m">vscode-extension/ (hexdbg repo)</text>
+  <text x="52" y="222" class="s">launch.json, F5, attach</text>
+  <text x="52" y="246" class="s">checked by vscode-smoke</text>
+  <text x="52" y="264" class="xs">(a real VS Code, ~1 min)</text>
+
+  <!-- C2 Zed etc -->
+  <rect x="300" y="102" width="220" height="188" rx="10" class="core"/>
+  <rect x="312" y="114" width="96" height="20" rx="10" class="badge-ui"/><text x="360" y="128" class="bt" text-anchor="middle">UI · EDITOR'S</text>
+  <text x="312" y="156" class="t">Zed · Neovim · others</text>
+  <text x="312" y="180" class="s">any DAP client, pointed</text>
+  <text x="312" y="198" class="s">at the hexdbg binary</text>
+  <text x="312" y="222" class="s">works as is, today</text>
+
+  <!-- C3 hexdbg-ui -->
+  <rect x="540" y="102" width="340" height="188" rx="10" class="ui"/>
+  <rect x="552" y="114" width="124" height="20" rx="10" class="badge-ui"/><text x="614" y="128" class="bt" text-anchor="middle">UI · ITS OWN (EGUI)</text>
+  <text x="688" y="128" class="xs">NEW REPO · hexdbg-ui</text>
+  <text x="552" y="156" class="t">hexdbg-ui  →  <tspan class="m">hdbgui</tspan>(.exe)</text>
+  <text x="552" y="178" class="s">standalone debugger, Win / Linux / Mac</text>
+  <text x="552" y="198" class="xs">Source · Call stack · Threads · Locals · Watch</text>
+  <text x="552" y="214" class="xs">Memory / hex · Output · Disassembly · Modules</text>
+  <text x="552" y="230" class="xs">Breakpoints · Registers (needs hexdbg work)</text>
+  <rect x="552" y="242" width="150" height="22" rx="5" class="uichip"/><text x="627" y="257" class="xs m" text-anchor="middle">dap-client → subprocess</text>
+  <rect x="710" y="242" width="158" height="22" rx="5" class="uichip"/><text x="789" y="257" class="xs m" text-anchor="middle">ppdb (one crate dep)</text>
+  <text x="552" y="282" class="xs">checked by egui_kittest + a live smoke</text>
+
+  <!-- C4 agents -->
+  <rect x="900" y="102" width="200" height="188" rx="10" class="core"/>
+  <rect x="912" y="114" width="58" height="20" rx="10" class="badge-no"/><text x="941" y="128" class="bt" text-anchor="middle">NO UI</text>
+  <text x="912" y="156" class="t">AI agents</text>
+  <text x="912" y="180" class="s">Claude Code and others</text>
+  <text x="912" y="198" class="xs m">hexdbg mcp</text>
+  <text x="912" y="222" class="s">snapshot · trace ·</text>
+  <text x="912" y="240" class="s">evaluate, budgeted</text>
+  <text x="912" y="264" class="xs">hexdbg's primary audience (D4)</text>
+
+  <!-- C5 difftest -->
+  <rect x="1120" y="102" width="240" height="188" rx="10" class="core"/>
+  <rect x="1132" y="114" width="58" height="20" rx="10" class="badge-no"/><text x="1161" y="128" class="bt" text-anchor="middle">NO UI</text>
+  <text x="1132" y="156" class="t">difftest harness</text>
+  <text x="1132" y="180" class="s">the correctness gate</text>
+  <text x="1132" y="198" class="s">46 scenarios, three debuggers</text>
+  <text x="1132" y="222" class="s">every divergence goes to a</text>
+  <text x="1132" y="240" class="s">recorded human judgement</text>
+  <text x="1132" y="264" class="xs">covers the DAP surface hdbgui uses</text>
+
+  <!-- arrows clients -> binary -->
+  <path d="M160,290 L160,394" class="a"/>
+  <path d="M410,290 L410,394" class="a"/>
+  <path d="M710,290 L710,394" class="ao"/>
+  <path d="M1000,290 L1000,394" class="a"/>
+  <path d="M1150,290 L1092,358" class="a"/>
+  <path d="M1250,290 L1250,358" class="a"/>
+  <text x="168" y="330" class="lbl m">DAP · stdio</text>
+  <text x="418" y="330" class="lbl m">DAP · stdio</text>
+  <text x="718" y="330" class="lbl m" style="fill:#c2571a">DAP · stdio (subprocess)</text>
+  <text x="1008" y="330" class="lbl m">MCP · stdio</text>
+  <text x="1262" y="330" class="lbl m">DAP</text>
+
+  <!-- ============ ROW 2: BINARY ============ -->
+  <rect x="40" y="358" width="1060" height="104" rx="10" class="core"/>
+  <rect x="52" y="368" width="58" height="20" rx="10" class="badge-no"/><text x="81" y="382" class="bt" text-anchor="middle">NO UI</text>
+  <text x="122" y="383" class="t">hexdbg binary <tspan class="s m">(crates/hexdbg)</tspan> <tspan class="s">— the front doors; framing and dispatch only</tspan></text>
+  <rect x="60" y="398" width="800" height="50" rx="6" class="chip"/>
+  <text x="76" y="419" class="s m">dap.rs</text>
+  <text x="76" y="437" class="xs">launch / attach · breakpoints · stepping · threads · stack · scopes · variables · evaluate · readMemory · disassemble · srcmap</text>
+  <rect x="880" y="398" width="200" height="50" rx="6" class="chip"/>
+  <text x="896" y="419" class="s m">mcp.rs</text>
+  <text x="896" y="437" class="xs">seven tools, JSON-RPC</text>
+
+  <!-- oracles -->
+  <rect x="1120" y="358" width="240" height="104" rx="10" class="ext"/>
+  <rect x="1132" y="368" width="58" height="20" rx="10" class="badge-no"/><text x="1161" y="382" class="bt" text-anchor="middle">NO UI</text>
+  <text x="1132" y="408" class="t">Oracles</text>
+  <text x="1132" y="428" class="s">netcoredbg · sharpdbg (pinned)</text>
+  <text x="1132" y="448" class="xs">diffed against, never shipped</text>
+
+  <!-- binary -> engine -->
+  <path d="M570,462 L570,500" class="a"/>
+  <text x="580" y="486" class="lbl m">Request / Reply over one channel</text>
+
+  <!-- ============ ROW 3: ENGINE ============ -->
+  <rect x="40" y="502" width="1060" height="216" rx="10" class="core"/>
+  <rect x="52" y="512" width="58" height="20" rx="10" class="badge-no"/><text x="81" y="526" class="bt" text-anchor="middle">NO UI</text>
+  <text x="122" y="527" class="t">engine crate <tspan class="s">— the product; no protocol types, no UI</tspan></text>
+
+  <g>
+    <rect x="60"  y="542" width="245" height="48" rx="6" class="chip"/><text x="72"  y="561" class="s">session · controller thread</text><text x="72"  y="579" class="xs">owns ICorDebug; sole Continue caller</text>
+    <rect x="315" y="542" width="245" height="48" rx="6" class="chip"/><text x="327" y="561" class="s">breakpoints · logpoints</text><text x="327" y="579" class="xs">conditions, hit counts, functions</text>
+    <rect x="570" y="542" width="245" height="48" rx="6" class="chip"/><text x="582" y="561" class="s">stepping · goto · restart</text><text x="582" y="579" class="xs">JMC, step filters, instruction steps</text>
+    <rect x="825" y="542" width="255" height="48" rx="6" class="chip"/><text x="837" y="561" class="s">eval</text><text x="837" y="579" class="xs">csharp-expr + cil interpreter, func-eval</text>
+
+    <rect x="60"  y="598" width="245" height="48" rx="6" class="chip"/><text x="72"  y="617" class="s">values · render · children</text><text x="72"  y="635" class="xs">type proxies, collections, formats</text>
+    <rect x="315" y="598" width="245" height="48" rx="6" class="chip"/><text x="327" y="617" class="s m">memory.rs</text><text x="327" y="635" class="xs">read / write memory, writes checked</text>
+    <rect x="570" y="598" width="245" height="48" rx="6" class="chip"/><text x="582" y="617" class="s m">disasm.rs</text><text x="582" y="635" class="xs">x64 (iced) · arm64 (yaxpeax)</text>
+    <rect x="825" y="598" width="255" height="48" rx="6" class="chip"/><text x="837" y="617" class="s">symbols · modules</text><text x="837" y="635" class="xs">PDB, SourceLink, symbol server</text>
+
+    <rect x="60"  y="654" width="245" height="48" rx="6" class="chip"/><text x="72"  y="673" class="s m">agent.rs</text><text x="72"  y="691" class="xs">snapshot · trace (for MCP)</text>
+    <rect x="315" y="654" width="245" height="48" rx="6" class="chip"/><text x="327" y="673" class="s">exceptions</text><text x="327" y="691" class="xs">filters, user-unhandled, stack trace</text>
+    <rect x="570" y="654" width="245" height="48" rx="6" class="newchip"/><text x="582" y="673" class="s" style="font-weight:650;fill:#9a3f0c">registers — NEW, in progress</text><text x="582" y="691" class="xs">Registers scope, opt-in per launch</text>
+    <rect x="825" y="654" width="255" height="48" rx="6" class="chip"/><text x="837" y="673" class="s">launch · attach · processes</text><text x="837" y="691" class="xs">dbgshim, child processes, terminal</text>
+  </g>
+
+  <!-- the rule -->
+  <rect x="1120" y="502" width="240" height="216" rx="10" class="rule"/>
+  <text x="1134" y="528" class="t">The rule between repos</text>
+  <text x="1134" y="550" class="s" style="font-weight:650">hexdbg gains capabilities,</text>
+  <text x="1134" y="567" class="s" style="font-weight:650">never UI.</text>
+  <text x="1134" y="592" class="xs">1  A pane needs data DAP lacks</text>
+  <text x="1134" y="610" class="xs">2  built in hexdbg: engine + DAP</text>
+  <text x="1134" y="626" class="xs">    + its tests, difftest, smoke</text>
+  <text x="1134" y="644" class="xs">3  hexdbg-ui moves <tspan class="m">hexdbg.pin</tspan></text>
+  <text x="1134" y="662" class="xs">4  VS Code and Zed get it too</text>
+  <text x="1134" y="686" class="xs">Or: an issue in hexdbg, and the</text>
+  <text x="1134" y="702" class="xs">pane says what it lacks.</text>
+
+  <!-- engine -> crates -->
+  <path d="M300,718 L300,758" class="a"/>
+  <path d="M840,718 L840,758" class="a"/>
+
+  <!-- ============ ROW 4: CRATES ============ -->
+  <rect x="40" y="760" width="520" height="80" rx="10" class="core"/>
+  <text x="56" y="788" class="t">icordebug crate <tspan class="s">— all unsafe FFI lives here</tspan></text>
+  <text x="56" y="810" class="s">generated ICorDebug bindings · COM · callbacks</text>
+  <text x="56" y="828" class="xs">lifetimes tied to the stop: nothing survives a Continue</text>
+
+  <rect x="580" y="760" width="520" height="80" rx="10" class="core"/>
+  <text x="596" y="788" class="t">ppdb crate <tspan class="s">— portable PDB reader, pure Rust</tspan></text>
+  <text x="596" y="810" class="s">sequence points, locals, SourceLink, async info</text>
+  <text x="596" y="828" class="xs" style="fill:#9a3f0c">also the one crate hexdbg-ui depends on (pre-launch browsing)</text>
+
+  <path d="M300,840 L300,878" class="a"/>
+
+  <!-- ============ ROW 5: RUNTIME ============ -->
+  <rect x="40" y="880" width="1060" height="86" rx="10" class="ext"/>
+  <text x="56" y="904" class="t">.NET runtime <tspan class="s">— not ours</tspan></text>
+  <rect x="60"  y="914" width="300" height="40" rx="6" class="chip" style="stroke:#b1b8c0"/><text x="76"  y="939" class="s"><tspan class="m">dbgshim</tspan> — launch, attach, runtime start</text>
+  <rect x="380" y="914" width="300" height="40" rx="6" class="chip" style="stroke:#b1b8c0"/><text x="396" y="939" class="s"><tspan class="m">mscordbi</tspan> — ICorDebug implementation</text>
+  <rect x="700" y="914" width="380" height="40" rx="6" class="chip" style="stroke:#b1b8c0"/><text x="716" y="939" class="s">debuggee process · CoreCLR · the user's app</text>
+
+  <!-- targets -->
+  <rect x="1120" y="760" width="240" height="206" rx="10" class="ext"/>
+  <text x="1134" y="788" class="t">Targets</text>
+  <text x="1134" y="810" class="s m">win-x64 · linux-x64</text>
+  <text x="1134" y="828" class="s m">linux-arm64 · osx-arm64</text>
+  <text x="1134" y="856" class="xs">hdbgui ships with hexdbg and</text>
+  <text x="1134" y="872" class="xs">dbgshim beside it</text>
+  <text x="1134" y="888" class="xs m">(package_release.py)</text>
+  <text x="1134" y="914" class="xs">macOS: .app, notarized</text>
+  <text x="1134" y="930" class="xs">Linux: X11 + Wayland (winit)</text>
+  <text x="1134" y="946" class="xs">Windows: zip, later installer</text>
+
+  <!-- ============ LEGEND ============ -->
+  <g transform="translate(40,996)">
+    <rect x="0" y="0" width="1320" height="44" rx="8" fill="#ffffff" stroke="#e3e0d8"/>
+    <rect x="14" y="12" width="40" height="20" rx="10" class="badge-ui"/><text x="34" y="26" class="bt" text-anchor="middle">UI</text>
+    <text x="62" y="27" class="s">has a user interface</text>
+    <rect x="200" y="12" width="52" height="20" rx="10" class="badge-no"/><text x="226" y="26" class="bt" text-anchor="middle">NO UI</text>
+    <text x="260" y="27" class="s">headless</text>
+    <rect x="350" y="12" width="34" height="20" rx="4" class="core"/><text x="392" y="27" class="s">hexdbg repo</text>
+    <rect x="500" y="12" width="34" height="20" rx="4" class="ui"/><text x="542" y="27" class="s">hexdbg-ui repo / new work</text>
+    <rect x="740" y="12" width="34" height="20" rx="4" class="ext"/><text x="782" y="27" class="s">third party</text>
+    <path d="M890,22 L940,22" class="a"/><text x="948" y="27" class="s">talks to / calls</text>
+    <path d="M1070,22 L1120,22" class="ao"/><text x="1128" y="27" class="s">hexdbg-ui's only runtime link</text>
+  </g>
+  <text x="40" y="1072" class="xs">Not in hexdbg-ui's scope: dump / post-mortem debugging (a different engine, hexdbg Phase 7), source editing, building projects — hdbgui opens a built program.</text>
+  <text x="40" y="1090" class="xs">2026-12-20 · docs/architecture.html in hexdbg-ui</text>
+</svg>
+</main>
+</body>
+</html>
