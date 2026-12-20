@@ -6,6 +6,7 @@ pub mod call_stack;
 pub mod locals;
 pub mod memory;
 pub mod output;
+pub mod registers;
 pub mod source;
 pub mod threads;
 pub mod vars;

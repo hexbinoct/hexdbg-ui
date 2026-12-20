@@ -4,12 +4,16 @@
 
 mod common;
 
-use common::{check_names, harness, harness_for, source_path, stopped_model, BAG_ADDRESS};
+use common::{
+    caller_frame_model, check_names, harness, harness_built, harness_for, harness_sized, source_path, stopped_model, BAG_ADDRESS, SP_VALUE, VECTORS_REF,
+};
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::Harness;
 use hdbgui::command::Command;
+use hdbgui::app::{default_layout, restore_layout, Tab};
 use hdbgui::model::SessionState;
+use hdbgui::panes::registers::PARTIAL_NOTE;
 use hdbgui::HdbgApp;
 
 fn emitted<'h>(h: &'h Harness<'_, HdbgApp>) -> &'h [Command] {
@@ -289,13 +293,153 @@ fn open_uses_the_picker() {
     );
 }
 
+/// The harness with the Registers tab brought to the front, in a window tall enough that
+/// the grid (virtualized: rows off screen do not exist) shows every register.
+fn registers_tab(model: hdbgui::model::Model) -> Harness<'static, HdbgApp> {
+    let mut h = harness_sized(HdbgApp::headless(model), egui::vec2(1400.0, 4800.0));
+    h.get_by_label("Registers").click();
+    h.run_ok();
+    check_names(&h);
+    h
+}
+
+#[test]
+fn the_registers_grid_shows_the_leafs_registers() {
+    let h = harness(stopped_model());
+    // Locals does not show the Registers scope: it is the Registers pane's.
+    assert!(h.query_by_label("pc").is_none());
+    assert!(h.query_by_label("Collapse cpsr").is_none());
+
+    let h = registers_tab(stopped_model());
+    for name in ["pc", "sp", "fp", "lr", "x0", "x28", "cpsr", "Vector registers"] {
+        h.get_by_label(name);
+    }
+    h.get_by_label(SP_VALUE);
+    h.get_by_label("{32 registers}");
+    // cpsr is open: its bits are rows under it, indented.
+    let cpsr = h.get_by_label("cpsr").rect();
+    let n = h.get_by_label("N").rect();
+    assert!(n.left() > cpsr.left() && n.top() > cpsr.top());
+    // Name left of value, on one row.
+    let sp = h.get_by_label("sp").rect();
+    let value = h.get_by_label(SP_VALUE).rect();
+    assert!(value.left() > sp.right() && (value.center().y - sp.center().y).abs() < 2.0);
+    // A complete set has no partial line.
+    assert!(h.query_by_label(PARTIAL_NOTE).is_none());
+}
+
+#[test]
+fn registers_changed_since_the_previous_stop_are_marked() {
+    let h = registers_tab(stopped_model());
+    // pc, x0, x1, cpsr and its Z bit differ from the thread's previous stop.
+    for marked in [
+        "0x000000010c331e34 (changed)",
+        "0x000000013ce115a0 (changed)",
+        "0x0000000000000003 (changed)",
+        "0x60000000 (changed)",
+        "1 (changed)",
+    ] {
+        h.get_by_label(marked);
+    }
+    // Unchanged ones are plain.
+    h.get_by_label(SP_VALUE);
+    assert!(h.query_by_label(&format!("{SP_VALUE} (changed)")).is_none());
+    assert!(h.query_by_label("0x00000000000000a0 (changed)").is_none(), "x10 did not change");
+    assert_eq!(h.get_all_by_label_contains("(changed)").count(), 5, "pc x0 x1 cpsr cpsr.Z");
+}
+
+#[test]
+fn a_caller_frames_partial_set_says_so_and_lists_only_what_it_has() {
+    let h = registers_tab(caller_frame_model());
+    h.get_by_label("Registers (partial)");
+    h.get_by_label(PARTIAL_NOTE);
+    for name in ["pc", "sp", "fp", "x19", "x28"] {
+        h.get_by_label(name);
+    }
+    // Not padded: no volatile register, no lr, no flags, no vectors.
+    for name in ["x0", "x18", "lr", "cpsr", "Vector registers"] {
+        assert!(h.query_by_label(name).is_none(), "{name} is not a caller's to show");
+    }
+    // Nothing is compared with the leaf's values.
+    assert!(h.query_by_label_contains("(changed)").is_none());
+}
+
+#[test]
+fn view_memory_on_a_register_opens_the_hex_view_at_it() {
+    let mut h = registers_tab(stopped_model());
+    h.get_by_label("x0").click_secondary();
+    h.run_ok();
+    h.get_by_role_and_label(Role::Button, "View memory").click();
+    h.run_ok();
+    assert_eq!(emitted(&h), [Command::OpenMemory { reference: BAG_ADDRESS.into() }]);
+}
+
+#[test]
+fn double_clicking_a_register_value_opens_memory_at_it() {
+    // kittest's default frame is 0.25 s and it takes queued clicks a frame or more apart;
+    // egui's double-click window is 0.3 s. A 60 Hz frame is what a real window runs at.
+    let builder = Harness::builder().with_size(egui::vec2(1400.0, 4800.0)).with_step_dt(1.0 / 60.0);
+    let mut h = harness_built(HdbgApp::headless(stopped_model()), builder);
+    h.get_by_label("Registers").click();
+    h.run_ok();
+    h.get_by_label(SP_VALUE).click();
+    h.run_ok();
+    assert!(emitted(&h).is_empty(), "one click opens nothing");
+    h.get_by_label(SP_VALUE).click();
+    h.run_ok();
+    assert_eq!(emitted(&h), [Command::OpenMemory { reference: "0x16d5c1960".into() }]);
+}
+
+#[test]
+fn the_vector_registers_expand_on_demand() {
+    let mut h = registers_tab(stopped_model());
+    h.get_by_label("Expand Vector registers").click();
+    h.run_ok();
+    assert_eq!(emitted(&h), [Command::ExpandVariable { reference: VECTORS_REF, path: "scope:Registers/Vector registers".into() }]);
+}
+
+#[test]
+fn a_frame_without_a_registers_scope_says_why() {
+    let mut model = stopped_model();
+    model.scopes.retain(|s| !s.is_registers());
+    let h = registers_tab(model.clone());
+    h.get_by_label("No registers: the adapter sent no Registers scope for this frame (hexdbg needs showRegisters).");
+    assert!(h.query_by_label("pc").is_none());
+
+    model.stack[0].name = "[Async] Shapes.Program.Work()".into();
+    let h = registers_tab(model);
+    h.get_by_label("No registers: an [Async] frame is rebuilt from the heap, not a frame on the thread's stack.");
+}
+
+#[test]
+fn a_layout_saved_before_the_registers_pane_gets_it_beside_locals() {
+    let mut old = default_layout();
+    let (node, tab) = old.find_main_surface_tab(&Tab::Registers).unwrap();
+    old.main_surface_mut().remove_tab((node, tab));
+    assert!(old.find_tab(&Tab::Registers).is_none());
+    let restored = restore_layout(old);
+    let registers = restored.find_tab(&Tab::Registers).expect("restored");
+    let locals = restored.find_tab(&Tab::Locals).unwrap();
+    assert_eq!(registers.node_path(), locals.node_path(), "in the Locals leaf");
+    // The leaf's active tab is still the one the user had.
+    let leaf = restored.leaf(locals.node_path()).unwrap();
+    assert_eq!(leaf.tabs[leaf.active.0], Tab::Locals);
+    // Every tab is there once.
+    for t in Tab::ALL {
+        assert_eq!(restored.iter_all_tabs().filter(|(_, x)| **x == t).count(), 1, "{t:?}");
+    }
+}
+
 /// `HDBGUI_SCREENSHOT=/path/to.png cargo test -p hdbgui --test ui render_the_layout`: the
 /// populated fake layout at 1400x900, rendered with wgpu. Without the variable it does
 /// nothing (no GPU needed for the rest of the suite).
 #[test]
 fn render_the_layout() {
     let Some(out) = std::env::var_os("HDBGUI_SCREENSHOT") else { return };
+    // The Registers tab in front: the grid and its change marks.
     let mut h = harness(stopped_model());
+    h.get_by_label("Registers").click();
+    h.run_ok();
     h.set_render_cursor(false);
     h.run_ok();
     let image = h.render().expect("wgpu render");

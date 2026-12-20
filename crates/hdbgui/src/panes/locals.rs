@@ -1,5 +1,6 @@
 //! Locals: the selected frame's scopes as a tree (name | value | type), children fetched on
-//! expand. A cheap scope is always open; an expensive one waits for the user.
+//! expand. A cheap scope is always open; an expensive one waits for the user. The
+//! `Registers` scope is the Registers pane's, not shown here.
 
 use egui::{Label, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
@@ -24,7 +25,7 @@ pub fn ui(ui: &mut Ui, model: &Model, out: &mut Vec<Command>) {
         return;
     }
     let mut lines = Vec::new();
-    for s in &model.scopes {
+    for s in model.scopes.iter().filter(|s| !s.is_registers()) {
         let path = scope_path(&s.name);
         let open = s.variables_reference > 0 && (!s.expensive || model.expanded.contains(&path));
         lines.push(Line::Scope(s, open));

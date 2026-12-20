@@ -19,6 +19,7 @@ pub enum Tab {
     Source,
     Locals,
     Watch,
+    Registers,
     CallStack,
     Threads,
     Memory,
@@ -26,13 +27,15 @@ pub enum Tab {
 }
 
 impl Tab {
-    pub const ALL: [Tab; 7] = [Tab::Source, Tab::Locals, Tab::Watch, Tab::CallStack, Tab::Threads, Tab::Memory, Tab::Output];
+    pub const ALL: [Tab; 8] =
+        [Tab::Source, Tab::Locals, Tab::Watch, Tab::Registers, Tab::CallStack, Tab::Threads, Tab::Memory, Tab::Output];
 
     pub fn title(self) -> &'static str {
         match self {
             Tab::Source => "Source",
             Tab::Locals => "Locals",
             Tab::Watch => "Watch",
+            Tab::Registers => "Registers",
             Tab::CallStack => "Call Stack",
             Tab::Threads => "Threads",
             Tab::Memory => "Memory",
@@ -41,14 +44,40 @@ impl Tab {
     }
 }
 
-/// Source on top; Locals/Watch beside Call Stack/Threads under it; Memory/Output at the
-/// bottom.
+/// Source on top; Locals/Watch/Registers beside Call Stack/Threads under it; Memory/Output
+/// at the bottom.
 pub fn default_layout() -> DockState<Tab> {
     let mut dock = DockState::new(vec![Tab::Source]);
     let tree = dock.main_surface_mut();
-    let [_source, below] = tree.split_below(NodeIndex::root(), 0.55, vec![Tab::Locals, Tab::Watch]);
+    let [_source, below] = tree.split_below(NodeIndex::root(), 0.55, vec![Tab::Locals, Tab::Watch, Tab::Registers]);
     let [middle, _bottom] = tree.split_below(below, 0.55, vec![Tab::Memory, Tab::Output]);
     tree.split_right(middle, 0.55, vec![Tab::CallStack, Tab::Threads]);
+    dock
+}
+
+/// A saved layout, with every tab a newer build added (a layout saved before the Registers
+/// pane existed, say) put back: each missing tab joins the leaf its default neighbour is in,
+/// behind that leaf's active tab, or the first leaf when the neighbour is gone too. The
+/// user's arrangement is kept.
+pub fn restore_layout(mut dock: DockState<Tab>) -> DockState<Tab> {
+    for tab in Tab::ALL {
+        if dock.find_tab(&tab).is_some() {
+            continue;
+        }
+        let neighbour = match tab {
+            Tab::Registers | Tab::Watch => Tab::Locals,
+            Tab::Locals => Tab::Watch,
+            Tab::CallStack => Tab::Threads,
+            Tab::Threads => Tab::CallStack,
+            Tab::Memory => Tab::Output,
+            Tab::Output => Tab::Memory,
+            Tab::Source => Tab::Source,
+        };
+        match dock.find_tab(&neighbour).and_then(|p| dock.leaf_mut(p.node_path()).ok()) {
+            Some(leaf) => leaf.tabs.push(tab),
+            None => dock.push_to_first_leaf(tab),
+        }
+    }
     dock
 }
 
@@ -83,10 +112,8 @@ impl HdbgApp {
         let mut model = Model::default();
         let mut dock = default_layout();
         if let Some(storage) = cc.storage {
-            if let Some(d) = eframe::get_value::<DockState<Tab>>(storage, KEY_DOCK)
-                && Tab::ALL.iter().all(|t| d.find_tab(t).is_some())
-            {
-                dock = d;
+            if let Some(d) = eframe::get_value::<DockState<Tab>>(storage, KEY_DOCK) {
+                dock = restore_layout(d);
             }
             if let Some(r) = eframe::get_value::<Vec<String>>(storage, KEY_RECENT) {
                 model.recent_programs = r;
@@ -209,6 +236,7 @@ impl TabViewer for Viewer<'_> {
             Tab::Source => panes::source::ui(ui, m, out),
             Tab::Locals => panes::locals::ui(ui, m, out),
             Tab::Watch => panes::watch::ui(ui, m, out),
+            Tab::Registers => panes::registers::ui(ui, m, out),
             Tab::CallStack => panes::call_stack::ui(ui, m, out),
             Tab::Threads => panes::threads::ui(ui, m, out),
             Tab::Memory => panes::memory::ui(ui, m, out),
