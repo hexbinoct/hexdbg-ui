@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use hdbgui::command::Command;
+use dap_client::requests::parse_address;
 use hdbgui::model::{Children, Model, SessionState, Variable, WatchResult};
 use hdbgui::session::Session;
 
@@ -42,7 +43,7 @@ fn poll_until(s: &mut Session, m: &mut Model, what: &str, done: impl Fn(&Model) 
 }
 
 fn locals(m: &Model) -> Option<&Vec<Variable>> {
-    let scope = m.scopes.first()?;
+    let scope = m.scopes.iter().find(|s| s.name == "Locals")?;
     match m.variables.get(&scope.variables_reference)? {
         Children::Loaded(v) => Some(v),
         _ => None,
@@ -143,4 +144,77 @@ fn stop_ends_the_session() {
     poll_until(&mut s, &mut m, "the second stop", settled);
     s.handle(&mut m, Command::Stop);
     poll_until(&mut s, &mut m, "the second end", |m| !m.state.is_live());
+}
+
+/// The selected frame's Registers rows, once loaded.
+fn registers(m: &Model) -> Option<&Vec<Variable>> {
+    match m.variables.get(&m.registers_scope()?.variables_reference)? {
+        Children::Loaded(v) => Some(v),
+        _ => None,
+    }
+}
+
+fn register<'a>(rows: &'a [Variable], name: &str) -> &'a Variable {
+    rows.iter().find(|v| v.name == name).unwrap_or_else(|| panic!("no register {name} in {rows:#?}"))
+}
+
+/// The architecture's names for the instruction and stack pointers, a volatile register
+/// and a callee-saved one (hexdbg's `registers.rs`).
+fn names() -> (&'static str, &'static str, &'static str, &'static str) {
+    if cfg!(target_arch = "aarch64") { ("pc", "sp", "x0", "x19") } else { ("rip", "rsp", "rax", "rbx") }
+}
+
+#[test]
+#[ignore]
+fn registers_at_a_stop_in_a_caller_and_after_a_step() {
+    let (pc, sp, volatile, saved) = names();
+    let mut m = Model::default();
+    let mut s = Session::new(None);
+    s.handle(&mut m, Command::OpenProgram(dll()));
+    s.handle(&mut m, Command::ToggleBreakpoint { path: source(), line: line_of("bp:inner") });
+    s.handle(&mut m, Command::Launch);
+    poll_until(&mut s, &mut m, "the breakpoint and its registers", |m| settled(m) && registers(m).is_some());
+
+    // The leaf's full set, its pc where the frame says the thread is.
+    let scope = m.registers_scope().unwrap().clone();
+    assert_eq!((scope.name.as_str(), scope.partial, scope.presentation_hint.as_deref()), ("Registers", false, Some("registers")));
+    assert!(m.selected_frame_is_top());
+    let rows = registers(&m).unwrap().clone();
+    let ip = m.stack[0].instruction_pointer.as_deref().expect("the top frame has an instructionPointerReference");
+    assert_eq!(parse_address(&register(&rows, pc).value), parse_address(ip), "{pc} vs the frame's {ip}");
+    let sp_value = parse_address(&register(&rows, sp).value).unwrap();
+    assert_eq!(sp_value % 16, 0, "{sp} {sp_value:#x} is not 16-aligned");
+    assert!(register(&rows, sp).memory_reference.is_some(), "the stack is readable memory");
+    register(&rows, volatile);
+    assert!(rows.iter().any(|v| v.name == "Vector registers"), "{rows:#?}");
+    // Nothing to compare with at the first stop.
+    assert!(m.changed_registers().is_empty(), "{:?}", m.changed_registers());
+
+    // The caller (Outer): partial, only what an unwind restores.
+    let caller = m.stack[1].id;
+    assert!(m.stack[1].name.contains("Outer"), "{:?}", m.stack[1]);
+    s.handle(&mut m, Command::SelectFrame(caller));
+    poll_until(&mut s, &mut m, "the caller's registers", |m| m.selected_frame == Some(caller) && registers(m).is_some());
+    let scope = m.registers_scope().unwrap();
+    assert_eq!((scope.name.as_str(), scope.partial), ("Registers (partial)", true));
+    let partial = registers(&m).unwrap();
+    for name in [pc, sp, saved] {
+        register(partial, name);
+    }
+    for name in [volatile, "lr", "cpsr", "eflags", "Vector registers"] {
+        assert!(partial.iter().all(|v| v.name != name), "a caller's set has {name}: {partial:#?}");
+    }
+    assert!(partial.len() < rows.len());
+
+    // A step: pc moves, and is marked.
+    s.handle(&mut m, Command::StepOver);
+    poll_until(&mut s, &mut m, "the step and its registers", |m| {
+        settled(m) && m.selected_frame_is_top() && registers(m).is_some() && m.stop_count == 2
+    });
+    let changed = m.changed_registers();
+    assert!(changed.contains(&format!("scope:Registers/{pc}")), "{changed:?}");
+    assert!(!changed.contains(&format!("scope:Registers/{sp}")), "a step inside one frame keeps {sp}: {changed:?}");
+
+    s.handle(&mut m, Command::Stop);
+    poll_until(&mut s, &mut m, "the end", |m| !m.state.is_live());
 }
