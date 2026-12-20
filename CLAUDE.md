@@ -20,7 +20,8 @@ picture of how this repo, hexdbg and the editors fit together.
 cargo build --release
 cargo test                  # unit + egui_kittest UI tests (headless)
 cargo test -- --ignored     # live: the real hexdbg against corpus/ (needs it built)
-HDBGUI_SCREENSHOT=/path/out.png cargo test -p hdbgui --test ui render_the_layout   # wgpu render
+HDBGUI_SCREENSHOT=/path/out.png cargo test -p hdbgui --test ui render_the_layout   # wgpu render, fake model
+HDBGUI_SCREENSHOTS=docs/screenshots cargo test -p hdbgui --test screenshots -- --ignored   # README's, live
 ```
 
 Live tests need the hexdbg release binary (`cd ../hexdbg/hexdbg && cargo build --release`)
