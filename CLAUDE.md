@@ -19,13 +19,14 @@ picture of how this repo, hexdbg and the editors fit together.
 ```
 cargo build --release
 cargo test                  # unit + egui_kittest UI tests (headless)
-cargo test -- --ignored     # live: drives the real hexdbg against corpus/ (needs it built)
+cargo test -- --ignored --skip known_gap   # live: the real hexdbg against corpus/ (needs it built)
 ```
 
-Live tests need the hexdbg release binary (`cd ../hexdbg/hexdbg && cargo build --release`)
+`known_gap_*` tests fail on purpose until hexdbg fixes what they name (NEXT.md); drop the
+`--skip` once the pin moves past the fix. Live tests need the hexdbg release binary (`cd ../hexdbg/hexdbg && cargo build --release`)
 and the corpus built (`dotnet build corpus/Sample`). On the Mac, use `~/.dotnet`
 (`export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH`): the PATH dotnet is 8.0-only.
-`global.json` keeps the corpus on a .NET 10 SDK; do not delete it.
+**Export `DOTNET_ROOT` too**: hexdbg finds the runtime through it. `global.json` keeps the corpus on a .NET 10 SDK; do not delete it.
 
 ## UI rules
 
