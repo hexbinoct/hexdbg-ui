@@ -33,6 +33,13 @@ egui_kittest's built-in accessibility check is off: egui_dock 0.23's splitters h
 `tests/common::check_names` runs the same check and skips them. Name every input widget
 (`accessible_name`); a `hint_text` is not a label.
 
+kittest only builds rows that are on screen: a test over a long grid needs a tall harness
+(`common::harness_sized`); a double-click test needs `with_step_dt(1/60)` (`common::harness_built`),
+kittest's default 0.25 s frame being slower than egui's 0.3 s double-click.
+
+Before a live run, check hexdbg's suite is not running with `pgrep -f 'Python.*-m [d]ifftest\.run'`
+(a bare `difftest.run` pattern matches the shell doing the check).
+
 ## UI rules
 
 - **The frame never blocks.** Every DAP request is sent with `Client::request` and polled with

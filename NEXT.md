@@ -33,3 +33,17 @@ commit messages: `App::ui` replaces `update`, `Panel::top(..)`, `Id::new` deprec
 hexdbg's `showRegisters` landed on hexdbg main (`5463217`); its gates are running. **Next:** the
 Registers pane (set `showRegisters`, show `Registers (partial)` as such), move `hexdbg.pin`, then
 Spike 2. Drive the real window by hand once.
+
+## 2026-12-20 -- Registers pane done; pin on hexdbg `5463217`
+
+`fd90856`, `1540891`, `c25f466`, `1edab20`. hdbgui launches with `showRegisters`
+(`requests::show_registers`); scopes are handled by kind (`presentationHint`, then name), never
+"the first scope". Registers are fetched at **every stop** (one cheap request), because marking
+what changed needs each stop's values; change marks are per thread, against that thread's
+previous stop, leaf set only -- a caller's partial set is shown labelled and never compared.
+`app::restore_layout` adds a tab a saved layout lacks instead of discarding the layout.
+Tests: hdbgui unit 29, kittest 33, live 3 (x4 in a row); dap-client unit 22, spawn 5, live 2.
+hexdbg's registers behaved as documented; nothing to report there.
+
+**Next:** Spike 2 (`ROADMAP.md`); drive the real window by hand once; the hexdbg gaps branch
+(debuggee outliving its adapter, `evaluateName`) lands, then the pin moves and `known_gap_*` goes.

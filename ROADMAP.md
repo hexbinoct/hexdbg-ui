@@ -33,7 +33,7 @@ picker + attach; `ppdb` pre-launch source browser; saved layout/workspace.
 
 ## Needs hexdbg work (tracked there)
 
-- **Registers -- landed in hexdbg 2026-12-20 (`5463217`), launch attribute `showRegisters`.** A `Registers` scope (`presentationHint: "registers"`) on a frame, from
+- **Registers -- landed in hexdbg 2026-12-20 (`5463217`), launch attribute `showRegisters`; hdbgui's Registers pane uses it (`1edab20`).** Later: editable registers (hexdbg refuses `setVariable` on one today); attach sends it once hdbgui has attach. A `Registers` scope (`presentationHint: "registers"`) on a frame, from
   `ICorDebugRegisterSet`; opt-in by a launch attribute so editors and difftest captures do not
   move by default. Standard DAP, so VS Code would show it too.
 - **Found by dap-client (2026-12-20), in progress in hexdbg:** a launched debuggee outlives its
