@@ -485,11 +485,3 @@ fn the_adapter_dying_is_shown_with_its_stderr() {
     let adapter: Vec<&str> = model.output.iter().filter(|l| l.category == "adapter").map(|l| l.text.as_str()).collect();
     assert!(adapter.ends_with(&["adapter exited (exit code 134)", "mscordbi: fatal", "abort"]), "{adapter:?}");
 }
-
-#[test]
-fn base64_decodes() {
-    assert_eq!(base64_decode("SGVsbG8=").unwrap(), b"Hello");
-    assert_eq!(base64_decode("").unwrap(), b"");
-    assert!(base64_decode("A").is_none());
-    assert!(base64_decode("!!!!").is_none());
-}

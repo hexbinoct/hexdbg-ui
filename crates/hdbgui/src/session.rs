@@ -403,7 +403,7 @@ impl Core {
             self.configured = true;
             let done = self.capabilities["supportsConfigurationDoneRequest"].as_bool() != Some(false);
             if done {
-                fx.push(send("configurationDone", json!({}), Purpose::ConfigurationDone));
+                fx.push(send("configurationDone", requests::configuration_done(), Purpose::ConfigurationDone));
             }
         }
     }
@@ -864,27 +864,15 @@ fn parse_variable(v: &Value, value_field: &str) -> Variable {
 /// `reference + offset`; the adapter answers with the address of its first byte, the bytes
 /// it read, and how many after them it could not. Everything not in `data` stays `None`.
 fn apply_memory(view: &mut MemoryView, offset: i64, count: u64, body: &Value) {
-    let answered = body["address"].as_str().and_then(parse_address);
-    let requested = parse_address(&view.reference).map(|a| a.wrapping_add_signed(offset));
-    let Some(base) = requested.or(answered) else {
+    let Some(read) = requests::memory(body) else {
         view.bytes.clear();
-        view.error = Some("the adapter's readMemory answer has no address".into());
+        view.error = Some("the adapter's readMemory answer has no address, or its data is not base64".into());
         return;
     };
-    let data = match body["data"].as_str() {
-        Some(d) => match base64_decode(d) {
-            Some(bytes) => bytes,
-            None => {
-                view.bytes.clear();
-                view.error = Some("the adapter's readMemory data is not base64".into());
-                return;
-            }
-        },
-        None => Vec::new(),
-    };
+    let base = parse_address(&view.reference).map_or(read.address, |a| a.wrapping_add_signed(offset));
     let mut bytes = vec![None; count as usize];
-    if let Some(start) = answered.and_then(|a| a.checked_sub(base)) {
-        for (i, b) in data.into_iter().enumerate() {
+    if let Some(start) = read.address.checked_sub(base) {
+        for (i, b) in read.data.into_iter().enumerate() {
             if let Some(slot) = (start as usize).checked_add(i).and_then(|p| bytes.get_mut(p)) {
                 *slot = Some(b);
             }
@@ -894,35 +882,6 @@ fn apply_memory(view: &mut MemoryView, offset: i64, count: u64, body: &Value) {
     view.offset = offset;
     view.bytes = bytes;
     view.error = None;
-}
-
-pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    fn sextet(c: u8) -> Option<u32> {
-        Some(match c {
-            b'A'..=b'Z' => c - b'A',
-            b'a'..=b'z' => c - b'a' + 26,
-            b'0'..=b'9' => c - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            _ => return None,
-        } as u32)
-    }
-    let s = text.trim_end_matches('=').as_bytes();
-    if s.len() % 4 == 1 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(s.len() * 3 / 4);
-    for chunk in s.chunks(4) {
-        let mut acc = 0u32;
-        for (i, &c) in chunk.iter().enumerate() {
-            acc |= sextet(c)? << (18 - 6 * i);
-        }
-        let n = chunk.len() - 1;
-        for i in 0..n {
-            out.push((acc >> (16 - 8 * i)) as u8);
-        }
-    }
-    Some(out)
 }
 
 /// Read a source file into the cache (once) and show it.
@@ -1033,6 +992,13 @@ impl Session {
             c.kill();
         }
         self.pending.clear();
+        if let Some(p) = std::env::var_os("HEXDBG_PATH")
+            && !Path::new(&p).is_file()
+        {
+            // locate_hexdbg falls through to the next place silently; say so.
+            let warning = format!("HEXDBG_PATH is set to {}, which is not a file; looking elsewhere", p.to_string_lossy());
+            model.push_output("error", &format!("{warning}\n"));
+        }
         let Some(path) = self.adapter.clone().or_else(dap_client::locate_hexdbg) else {
             self.core.spawn_failed(model, "hexdbg not found (set HEXDBG_PATH)");
             return Vec::new();
