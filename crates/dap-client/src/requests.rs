@@ -41,6 +41,16 @@ pub fn launch(program: &str, args: &[String], cwd: Option<&str>, stop_at_entry: 
     v
 }
 
+/// hexdbg's `showRegisters` (its `CONFIGURATION.md`) added to a `launch` or `attach`'s
+/// arguments: each frame's `scopes` gain a `Registers` scope after `Locals`
+/// (`presentationHint: "registers"`); a caller frame's is `Registers (partial)`, marked
+/// `hexdbgPartial: true`. Off unless asked, so a client that does not send it sees the
+/// scopes it always saw.
+pub fn show_registers(mut arguments: Value) -> Value {
+    arguments["showRegisters"] = json!(true);
+    arguments
+}
+
 /// `attach` to a running process by pid.
 pub fn attach(pid: u32) -> Value {
     json!({ "processId": pid })
@@ -196,6 +206,14 @@ mod tests {
         assert_eq!(parse_address("0x0"), Some(0));
         assert_eq!(parse_address("1234"), None);
         assert_eq!(parse_address("0xzz"), None);
+    }
+
+    #[test]
+    fn show_registers_adds_the_attribute_and_keeps_the_rest() {
+        let v = show_registers(launch("/p/App.dll", &[], None, false));
+        assert_eq!(v["showRegisters"], true);
+        assert_eq!(v["program"], "/p/App.dll");
+        assert_eq!(show_registers(attach(42))["processId"], 42);
     }
 
     #[test]
