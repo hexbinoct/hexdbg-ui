@@ -47,3 +47,14 @@ hexdbg's registers behaved as documented; nothing to report there.
 
 **Next:** Spike 2 (`ROADMAP.md`); drive the real window by hand once; the hexdbg gaps branch
 (debuggee outliving its adapter, `evaluateName`) lands, then the pin moves and `known_gap_*` goes.
+
+## 2026-12-20 -- pin on hexdbg `3d413d4`; the hexdbg gaps are fixed there
+
+hexdbg merged the five gaps (its NEXT.md): a launched program now ends when its adapter does
+(EOF/signals as a disconnect; a watchdog for SIGKILL); `evaluateName` on rows; one address
+spelling (`0x`, lowercase, unpadded); `evaluate`'s null counts absent; the `process` event
+(`systemProcessId`). `known_gap_kill...` renamed `kill_takes_the_debuggee_with_it` and passes;
+the live command is plain `cargo test -- --ignored` again (3 + 5 + 3 green on hexdbg `3d413d4`).
+
+**Next in hdbgui:** use `evaluateName` (Add to Watch from Locals, Copy as Expression); show the
+`process` event's pid in the status bar; Spike 2.

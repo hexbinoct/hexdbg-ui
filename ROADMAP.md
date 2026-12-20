@@ -36,7 +36,7 @@ picker + attach; `ppdb` pre-launch source browser; saved layout/workspace.
 - **Registers -- landed in hexdbg 2026-12-20 (`5463217`), launch attribute `showRegisters`; hdbgui's Registers pane uses it (`1edab20`).** Later: editable registers (hexdbg refuses `setVariable` on one today); attach sends it once hdbgui has attach. A `Registers` scope (`presentationHint: "registers"`) on a frame, from
   `ICorDebugRegisterSet`; opt-in by a launch attribute so editors and difftest captures do not
   move by default. Standard DAP, so VS Code would show it too.
-- **Found by dap-client (2026-12-20), in progress in hexdbg:** a launched debuggee outlives its
+- **Found by dap-client (2026-12-20) -- fixed in hexdbg `3d413d4`, except evaluate's memoryReference, which did not reproduce (a local has one; a computed value has none):** a launched debuggee outlives its
   adapter on stdin EOF / SIGTERM / SIGKILL (a crashed UI strands a suspended program); no
   `evaluateName` on variables (Add to Watch, Copy as Expression); no `memoryReference` on an
   `evaluate` result (a watch cannot open memory); one address in two spellings (IP reference

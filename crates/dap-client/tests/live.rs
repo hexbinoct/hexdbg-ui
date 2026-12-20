@@ -270,8 +270,8 @@ fn debuggees() -> Vec<String> {
 /// runs the rest.
 #[cfg(unix)]
 #[test]
-#[ignore = "live, and a known hexdbg gap: the debuggee outlives a killed adapter"]
-fn known_gap_kill_takes_the_debuggee_with_it() {
+#[ignore = "live: needs the hexdbg release binary (fixed in hexdbg ace19c9: a watchdog ends the program)"]
+fn kill_takes_the_debuggee_with_it() {
     // Only this test's debuggee: another session (hdbgui's tests) may run the same dll.
     let before = debuggees();
     let ours = || debuggees().into_iter().filter(|p| !before.contains(p)).collect::<Vec<_>>();
