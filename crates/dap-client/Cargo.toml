@@ -8,3 +8,9 @@ license.workspace = true
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+
+# A real child process: the test binary re-runs itself as a fake adapter (no libtest, whose
+# own stdout would corrupt the stream).
+[[test]]
+name = "spawn"
+harness = false
