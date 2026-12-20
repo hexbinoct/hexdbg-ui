@@ -20,6 +20,7 @@ picture of how this repo, hexdbg and the editors fit together.
 cargo build --release
 cargo test                  # unit + egui_kittest UI tests (headless)
 cargo test -- --ignored --skip known_gap   # live: the real hexdbg against corpus/ (needs it built)
+HDBGUI_SCREENSHOT=/path/out.png cargo test -p hdbgui --test ui render_the_layout   # wgpu render
 ```
 
 `known_gap_*` tests fail on purpose until hexdbg fixes what they name (NEXT.md); drop the
@@ -27,6 +28,10 @@ cargo test -- --ignored --skip known_gap   # live: the real hexdbg against corpu
 and the corpus built (`dotnet build corpus/Sample`). On the Mac, use `~/.dotnet`
 (`export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH`): the PATH dotnet is 8.0-only.
 **Export `DOTNET_ROOT` too**: hexdbg finds the runtime through it. `global.json` keeps the corpus on a .NET 10 SDK; do not delete it.
+
+egui_kittest's built-in accessibility check is off: egui_dock 0.23's splitters have no name.
+`tests/common::check_names` runs the same check and skips them. Name every input widget
+(`accessible_name`); a `hint_text` is not a label.
 
 ## UI rules
 

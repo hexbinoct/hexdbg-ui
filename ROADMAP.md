@@ -21,15 +21,19 @@ continue, pause, step over/in/out, stop). Done when: launch `corpus/Sample`, a g
 binds a breakpoint, the stop shows the line, stack and locals; a value's memory reference
 opens in the hex view; all of it in an egui_kittest test and a live test.
 
+**Done 2026-12-20**: both criteria met (egui_kittest over a fake model; live `Session` tests
+against hexdbg on `corpus/Sample`). Not yet: the window driven by hand.
+
 ## Spike 2
 
-Disassembly pane (hexdbg `disassemble`, instruction stepping, instruction breakpoints);
+dap-client builders for conditional/hit-count/log breakpoints and `setExceptionBreakpoints`;
+variable paging (claimed in `initialize`, not done); an async file dialog. Disassembly pane (hexdbg `disassemble`, instruction stepping, instruction breakpoints);
 modules; breakpoints list (conditions, hit counts, logpoints); exception settings; process
 picker + attach; `ppdb` pre-launch source browser; saved layout/workspace.
 
 ## Needs hexdbg work (tracked there)
 
-- **Registers.** A `Registers` scope (`presentationHint: "registers"`) on a frame, from
+- **Registers -- landed in hexdbg 2026-12-20 (`5463217`), launch attribute `showRegisters`.** A `Registers` scope (`presentationHint: "registers"`) on a frame, from
   `ICorDebugRegisterSet`; opt-in by a launch attribute so editors and difftest captures do not
   move by default. Standard DAP, so VS Code would show it too.
 - **Found by dap-client (2026-12-20), in progress in hexdbg:** a launched debuggee outlives its
